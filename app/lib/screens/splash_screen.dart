@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_strings.dart';
 import 'login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -16,13 +17,15 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+    languageNotifier.addListener(_onLang);
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 900));
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     _scale = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack),
     );
     _ctrl.forward();
-    Future.delayed(const Duration(milliseconds: 2200), () {
+    Future.delayed(const Duration(milliseconds: 2400), () {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
@@ -36,8 +39,11 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
+  void _onLang() => setState(() {});
+
   @override
   void dispose() {
+    languageNotifier.removeListener(_onLang);
     _ctrl.dispose();
     super.dispose();
   }
@@ -52,7 +58,22 @@ class _SplashScreenState extends State<SplashScreen>
           opacity: _fade,
           child: ScaleTransition(
             scale: _scale,
-            child: Image.asset('assets/images/ZTE-logo.png', width: 160),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('assets/images/ZTE-logo.png', width: 160),
+                const SizedBox(height: 20),
+                Text(
+                  S.of(context).splashTagline,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: (isDark ? Colors.white : Colors.black)
+                        .withOpacity(0.3),
+                    letterSpacing: 2,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

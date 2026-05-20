@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_strings.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -38,12 +39,17 @@ class _LoginScreenState extends State<LoginScreen>
       CurvedAnimation(parent: _formCtrl, curve: Curves.easeOutCubic),
     );
     _formFade = CurvedAnimation(parent: _formCtrl, curve: Curves.easeOut);
-
     Future.delayed(const Duration(milliseconds: 200), () => _formCtrl.forward());
+
+    // Rebuild when language changes
+    languageNotifier.addListener(_onLangChange);
   }
+
+  void _onLangChange() => setState(() {});
 
   @override
   void dispose() {
+    languageNotifier.removeListener(_onLangChange);
     _bgCtrl.dispose();
     _formCtrl.dispose();
     _userCtrl.dispose();
@@ -52,12 +58,16 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _login() async {
+    final s = S.of(context);
     FocusScope.of(context).unfocus();
     if (_userCtrl.text.isEmpty || _passCtrl.text.isEmpty) {
-      setState(() => _error = 'Please fill in all fields.');
+      setState(() => _error = s.fillAllFields);
       return;
     }
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     await Future.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     setState(() => _loading = false);
@@ -73,34 +83,35 @@ class _LoginScreenState extends State<LoginScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const cyan = Color(0xFF00AEEF);
     final bg = isDark ? const Color(0xFF080808) : const Color(0xFFF4F7FB);
     final cardBg = isDark ? const Color(0xFF111111) : Colors.white;
     final fg = isDark ? Colors.white : const Color(0xFF0D0D0D);
     final sub = isDark ? const Color(0xFF555555) : const Color(0xFFAAAAAA);
-    final inputFill = isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF9FAFB);
-    final borderCol = isDark ? const Color(0xFF242424) : const Color(0xFFE8ECF0);
+    final inputFill =
+        isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF9FAFB);
+    final borderCol =
+        isDark ? const Color(0xFF242424) : const Color(0xFFE8ECF0);
 
     return Scaffold(
       backgroundColor: bg,
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          // ── Animated geometric background ──
+          // ── Animated grid background ──
           Positioned.fill(
             child: AnimatedBuilder(
               animation: _bgCtrl,
               builder: (_, __) => CustomPaint(
                 painter: _GridPainter(
-                  progress: _bgCtrl.value,
-                  isDark: isDark,
-                ),
+                    progress: _bgCtrl.value, isDark: isDark),
               ),
             ),
           ),
 
-          // ── Content ──
+          // ── Form ──
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -114,62 +125,91 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: languageNotifier.isAr
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 60),
 
                     // Logo
-                    Image.asset('assets/images/ZTE-logo.png', width: 72),
+                    if (!languageNotifier.isAr)
+                      Image.asset('assets/images/ZTE-logo.png', width: 72),
+                    if (languageNotifier.isAr)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Image.asset('assets/images/ZTE-logo.png',
+                            width: 72),
+                      ),
                     const SizedBox(height: 40),
 
                     // Headline
                     Text(
-                      'Welcome\nback.',
-                      style: GoogleFonts.dmSerifDisplay(
-                        fontSize: 44,
-                        height: 1.05,
-                        color: fg,
-                        fontStyle: FontStyle.italic,
-                      ),
+                      s.welcomeBack,
+                      textAlign:
+                          languageNotifier.isAr ? TextAlign.right : TextAlign.left,
+                      style: languageNotifier.isAr
+                          ? TextStyle(
+                              fontSize: 38,
+                              height: 1.2,
+                              color: fg,
+                              fontWeight: FontWeight.w800,
+                            )
+                          : GoogleFonts.dmSerifDisplay(
+                              fontSize: 44,
+                              height: 1.05,
+                              color: fg,
+                              fontStyle: FontStyle.italic,
+                            ),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Sign in to your seller account',
+                      s.signInSubtitle,
+                      textAlign:
+                          languageNotifier.isAr ? TextAlign.right : TextAlign.left,
                       style: TextStyle(fontSize: 14, color: sub, height: 1.5),
                     ),
 
                     const SizedBox(height: 44),
 
-                    // Form card
+                    // ── Card ──
                     Container(
                       padding: const EdgeInsets.all(24),
                       decoration: BoxDecoration(
                         color: cardBg,
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: isDark
-                            ? [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 40, offset: const Offset(0, 16))]
-                            : [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 40, offset: const Offset(0, 16))],
+                            ? [
+                                BoxShadow(
+                                    color: Colors.black.withOpacity(0.4),
+                                    blurRadius: 40,
+                                    offset: const Offset(0, 16))
+                              ]
+                            : [
+                                BoxShadow(
+                                    color: Colors.black.withOpacity(0.06),
+                                    blurRadius: 40,
+                                    offset: const Offset(0, 16))
+                              ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Username
-                          _FieldLabel(text: 'Username', sub: sub),
+                          _FieldLabel(text: s.usernameLabel, sub: sub),
                           const SizedBox(height: 8),
                           _InputField(
                             controller: _userCtrl,
-                            hint: 'your_username',
+                            hint: s.usernameHint,
                             prefixIcon: Icons.person_outline_rounded,
                             fill: inputFill,
                             border: borderCol,
                             fg: fg,
                             sub: sub,
                           ),
-
                           const SizedBox(height: 18),
 
                           // Password
-                          _FieldLabel(text: 'Password', sub: sub),
+                          _FieldLabel(text: s.passwordLabel, sub: sub),
                           const SizedBox(height: 8),
                           _InputField(
                             controller: _passCtrl,
@@ -181,9 +221,12 @@ class _LoginScreenState extends State<LoginScreen>
                             sub: sub,
                             obscure: _obscure,
                             suffix: GestureDetector(
-                              onTap: () => setState(() => _obscure = !_obscure),
+                              onTap: () =>
+                                  setState(() => _obscure = !_obscure),
                               child: Icon(
-                                _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
                                 color: sub,
                                 size: 18,
                               ),
@@ -195,9 +238,15 @@ class _LoginScreenState extends State<LoginScreen>
                             const SizedBox(height: 12),
                             Row(
                               children: [
-                                const Icon(Icons.error_outline, color: Colors.redAccent, size: 14),
+                                const Icon(Icons.error_outline,
+                                    color: Colors.redAccent, size: 14),
                                 const SizedBox(width: 6),
-                                Text(_error!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                                Expanded(
+                                  child: Text(_error!,
+                                      style: const TextStyle(
+                                          color: Colors.redAccent,
+                                          fontSize: 12)),
+                                ),
                               ],
                             ),
                           ],
@@ -212,11 +261,14 @@ class _LoginScreenState extends State<LoginScreen>
                               width: double.infinity,
                               height: 52,
                               decoration: BoxDecoration(
-                                color: _loading ? cyan.withOpacity(0.7) : cyan,
+                                color: _loading
+                                    ? cyan.withOpacity(0.7)
+                                    : cyan,
                                 borderRadius: BorderRadius.circular(14),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: cyan.withOpacity(isDark ? 0.35 : 0.25),
+                                    color: cyan.withOpacity(
+                                        isDark ? 0.35 : 0.25),
                                     blurRadius: 20,
                                     offset: const Offset(0, 8),
                                   ),
@@ -225,14 +277,14 @@ class _LoginScreenState extends State<LoginScreen>
                               child: Center(
                                 child: _loading
                                     ? const SizedBox(
-                                        width: 20, height: 20,
+                                        width: 20,
+                                        height: 20,
                                         child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
+                                            color: Colors.white,
+                                            strokeWidth: 2),
                                       )
                                     : Text(
-                                        'Sign In',
+                                        s.signIn,
                                         style: GoogleFonts.dmSans(
                                           color: Colors.white,
                                           fontSize: 15,
@@ -248,13 +300,9 @@ class _LoginScreenState extends State<LoginScreen>
                     ),
 
                     const SizedBox(height: 32),
-
-                    // Footer
                     Center(
-                      child: Text(
-                        'ZTE Seller Portal · Algeria',
-                        style: TextStyle(fontSize: 12, color: sub),
-                      ),
+                      child: Text(s.footer,
+                          style: TextStyle(fontSize: 12, color: sub)),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -268,7 +316,7 @@ class _LoginScreenState extends State<LoginScreen>
   }
 }
 
-// ─── Field Label ─────────────────────────────────────────────────────────────
+// ─── Field Label ──────────────────────────────────────────────────────────────
 class _FieldLabel extends StatelessWidget {
   final String text;
   final Color sub;
@@ -277,11 +325,15 @@ class _FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sub, letterSpacing: 0.3));
+        style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: sub,
+            letterSpacing: 0.3));
   }
 }
 
-// ─── Input Field ─────────────────────────────────────────────────────────────
+// ─── Input Field ──────────────────────────────────────────────────────────────
 class _InputField extends StatefulWidget {
   final TextEditingController controller;
   final String hint;
@@ -327,11 +379,15 @@ class _InputFieldState extends State<_InputField> {
         child: TextField(
           controller: widget.controller,
           obscureText: widget.obscure,
-          style: TextStyle(fontSize: 14, color: widget.fg, fontWeight: FontWeight.w500),
+          style: TextStyle(
+              fontSize: 14,
+              color: widget.fg,
+              fontWeight: FontWeight.w500),
           decoration: InputDecoration(
             hintText: widget.hint,
             hintStyle: TextStyle(color: widget.sub, fontSize: 14),
-            prefixIcon: Icon(widget.prefixIcon, color: _focused ? cyan : widget.sub, size: 18),
+            prefixIcon: Icon(widget.prefixIcon,
+                color: _focused ? cyan : widget.sub, size: 18),
             suffixIcon: widget.suffix,
             border: InputBorder.none,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -342,7 +398,7 @@ class _InputFieldState extends State<_InputField> {
   }
 }
 
-// ─── Grid Background Painter ─────────────────────────────────────────────────
+// ─── Grid Painter ─────────────────────────────────────────────────────────────
 class _GridPainter extends CustomPainter {
   final double progress;
   final bool isDark;
@@ -351,26 +407,26 @@ class _GridPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = (isDark ? Colors.white : const Color(0xFF00AEEF)).withOpacity(isDark ? 0.03 : 0.04)
+      ..color = (isDark ? Colors.white : const Color(0xFF00AEEF))
+          .withOpacity(isDark ? 0.03 : 0.04)
       ..strokeWidth = 0.5
       ..style = PaintingStyle.stroke;
 
     const spacing = 32.0;
     final cols = (size.width / spacing).ceil() + 1;
     final rows = (size.height / spacing).ceil() + 1;
-
     for (int i = 0; i < cols; i++) {
-      canvas.drawLine(Offset(i * spacing, 0), Offset(i * spacing, size.height), paint);
+      canvas.drawLine(
+          Offset(i * spacing, 0), Offset(i * spacing, size.height), paint);
     }
     for (int j = 0; j < rows; j++) {
-      canvas.drawLine(Offset(0, j * spacing), Offset(size.width, j * spacing), paint);
+      canvas.drawLine(
+          Offset(0, j * spacing), Offset(size.width, j * spacing), paint);
     }
 
-    // Animated glowing dot traveling along the grid
     final dotPaint = Paint()
       ..color = const Color(0xFF00AEEF).withOpacity(0.5)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
-
     final x = (progress * size.width * 1.4) % size.width;
     final y = (progress * size.height * 0.7) % size.height;
     canvas.drawCircle(Offset(x, y), 4, dotPaint);
@@ -378,7 +434,7 @@ class _GridPainter extends CustomPainter {
     final dot2Paint = Paint()
       ..color = const Color(0xFF00AEEF).withOpacity(0.3)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-    final x2 = (size.width - (progress * size.width * 1.1) % size.width);
+    final x2 = size.width - (progress * size.width * 1.1) % size.width;
     final y2 = (progress * size.height * 1.3) % size.height;
     canvas.drawCircle(Offset(x2, y2), 3, dot2Paint);
   }

@@ -1,56 +1,124 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_strings.dart';
 import 'profile_screen.dart';
+import 'redeem_screen.dart';
 
-// ─── Mock Data ───────────────────────────────────────────────────────────────
+// ─── Mock Data ────────────────────────────────────────────────────────────────
 const _mockImeis = [
-  {'imei': '354678901234561', 'model': 'ZTE Blade V50', 'status': 'confirmed', 'date': 'May 17, 2026'},
-  {'imei': '354678901234562', 'model': 'ZTE Axon 60', 'status': 'pending', 'date': 'May 17, 2026'},
-  {'imei': '354678901234563', 'model': 'ZTE Blade V50', 'status': 'confirmed', 'date': 'May 16, 2026'},
-  {'imei': '354678901234564', 'model': 'ZTE Nubia Z70', 'status': 'rejected', 'date': 'May 15, 2026'},
-  {'imei': '354678901234565', 'model': 'ZTE Axon 60', 'status': 'confirmed', 'date': 'May 14, 2026'},
+  {
+    'imei': '354678901234561',
+    'model': 'ZTE Blade V50',
+    'status': 'confirmed',
+    'date': '17 mai 2026',
+    'bonus': '500'
+  },
+  {
+    'imei': '354678901234562',
+    'model': 'ZTE Axon 60',
+    'status': 'pending',
+    'date': '17 mai 2026',
+    'bonus': '750'
+  },
+  {
+    'imei': '354678901234563',
+    'model': 'ZTE Blade V50',
+    'status': 'confirmed',
+    'date': '16 mai 2026',
+    'bonus': '500'
+  },
+  {
+    'imei': '354678901234564',
+    'model': 'ZTE Nubia Z70',
+    'status': 'rejected',
+    'date': '15 mai 2026',
+    'bonus': '1000'
+  },
+  {
+    'imei': '354678901234565',
+    'model': 'ZTE Axon 60',
+    'status': 'confirmed',
+    'date': '14 mai 2026',
+    'bonus': '750'
+  },
 ];
 
-// ─── Root Screen ─────────────────────────────────────────────────────────────
+// ─── Root Shell ───────────────────────────────────────────────────────────────
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
-  final _screens = const [_HomeTab(), _ImeisTab(), ProfileScreen()];
+
+  // Must NOT be static/const — screens need to rebuild on language change
+  final _screens = const [
+    _HomeTab(),
+    _ImeisTab(),
+    RedeemScreen(),
+    ProfileScreen(),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    languageNotifier.addListener(_onLang);
+  }
+
+  void _onLang() => setState(() {});
+
+  @override
+  void dispose() {
+    languageNotifier.removeListener(_onLang);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
-        body: _screens[_currentIndex],
+        body: IndexedStack(
+          index: _currentIndex,
+          children: _screens,
+        ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (i) => setState(() => _currentIndex = i),
           elevation: 0,
           backgroundColor: isDark ? const Color(0xFF1A1A1A) : Colors.white,
           indicatorColor: const Color(0xFF00AEEF).withOpacity(0.15),
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded, color: Color(0xFF00AEEF)),
-              label: 'Home',
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon:
+                  const Icon(Icons.home_rounded, color: Color(0xFF00AEEF)),
+              label: s.navHome,
             ),
             NavigationDestination(
-              icon: Icon(Icons.phone_android_outlined),
-              selectedIcon: Icon(Icons.phone_android_rounded, color: Color(0xFF00AEEF)),
-              label: 'IMEIs',
+              icon: const Icon(Icons.phone_android_outlined),
+              selectedIcon: const Icon(Icons.phone_android_rounded,
+                  color: Color(0xFF00AEEF)),
+              label: s.navImeis,
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded, color: Color(0xFF00AEEF)),
-              label: 'Profile',
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              selectedIcon: const Icon(Icons.account_balance_wallet_rounded,
+                  color: Color(0xFF00AEEF)),
+              label: s.navRedeem,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline_rounded),
+              selectedIcon: const Icon(Icons.person_rounded,
+                  color: Color(0xFF00AEEF)),
+              label: s.navProfile,
             ),
           ],
         ),
@@ -59,18 +127,40 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ─── Home Tab ────────────────────────────────────────────────────────────────
-class _HomeTab extends StatelessWidget {
+// ─── Home Tab ─────────────────────────────────────────────────────────────────
+class _HomeTab extends StatefulWidget {
   const _HomeTab();
 
   @override
+  State<_HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<_HomeTab> {
+  @override
+  void initState() {
+    super.initState();
+    languageNotifier.addListener(_onLang);
+  }
+
+  void _onLang() => setState(() {});
+
+  @override
+  void dispose() {
+    languageNotifier.removeListener(_onLang);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF111111) : const Color(0xFFF5F7FA);
     final card = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final fg = isDark ? Colors.white : const Color(0xFF1A1A2E);
     final sub = isDark ? Colors.grey[500]! : Colors.grey[500]!;
-    final confirmed = _mockImeis.where((e) => e['status'] == 'confirmed').length;
+
+    final confirmed =
+        _mockImeis.where((e) => e['status'] == 'confirmed').length;
     final pending = _mockImeis.where((e) => e['status'] == 'pending').length;
 
     return Scaffold(
@@ -83,40 +173,49 @@ class _HomeTab extends StatelessWidget {
             children: [
               const SizedBox(height: 8),
 
-              // ── Header ──
+              // ── Header row ──
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Good morning,',
+                      Text(s.greeting,
                           style: TextStyle(fontSize: 13, color: sub)),
                       const SizedBox(height: 2),
-                      Text('Seller Name',
-                          style: GoogleFonts.dmSans(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: fg)),
+                      Text(
+                        s.sellerDisplayName,
+                        style: GoogleFonts.dmSans(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: fg),
+                      ),
                     ],
                   ),
-                  Container(
-                    width: 44, height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00AEEF).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFF00AEEF).withOpacity(0.2),
-                        width: 1,
+                  Row(
+                    children: [
+                      // Avatar
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color:
+                              const Color(0xFF00AEEF).withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color:
+                                const Color(0xFF00AEEF).withOpacity(0.2),
+                          ),
+                        ),
+                        child: const Center(
+                          child: Text('SN',
+                              style: TextStyle(
+                                  color: Color(0xFF00AEEF),
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14)),
+                        ),
                       ),
-                    ),
-                    child: const Center(
-                      child: Text('SN',
-                          style: TextStyle(
-                              color: Color(0xFF00AEEF),
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14)),
-                    ),
+                    ],
                   ),
                 ],
               ),
@@ -124,166 +223,60 @@ class _HomeTab extends StatelessWidget {
               const SizedBox(height: 24),
 
               // ── Credit Card ──
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF00AEEF), Color(0xFF0077B6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF00AEEF).withOpacity(isDark ? 0.25 : 0.3),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Available Credit',
-                            style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                                letterSpacing: 0.3)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.circle, color: Colors.greenAccent, size: 7),
-                              SizedBox(width: 5),
-                              Text('Active',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    RichText(
-                      text: const TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '12,500',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 38,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1.5,
-                                height: 1),
-                          ),
-                          TextSpan(
-                            text: '  DZD',
-                            style: TextStyle(
-                                color: Colors.white60,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.storefront_outlined,
-                                color: Colors.white60, size: 13),
-                            const SizedBox(width: 6),
-                            Text('Alger Centre',
-                                style: TextStyle(
-                                    color: Colors.white.withOpacity(0.7),
-                                    fontSize: 12)),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(Icons.flash_on_rounded,
-                                  color: Colors.white, size: 13),
-                              SizedBox(width: 4),
-                              Text('Claim Bonus',
-                                  style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              _CreditCard(isDark: isDark),
 
               const SizedBox(height: 20),
 
-              // ── Stats Row ──
+              // ── Stats ──
               Row(
                 children: [
                   _StatCard(
-                    label: 'Confirmed',
+                    label: s.confirmedLabel,
                     value: '$confirmed',
                     icon: Icons.check_circle_outline_rounded,
                     color: const Color(0xFF22C55E),
-                    card: card, fg: fg, sub: sub,
+                    card: card,
+                    fg: fg,
+                    sub: sub,
                   ),
                   const SizedBox(width: 10),
                   _StatCard(
-                    label: 'Pending',
+                    label: s.pendingLabel,
                     value: '$pending',
                     icon: Icons.schedule_rounded,
                     color: const Color(0xFFF59E0B),
-                    card: card, fg: fg, sub: sub,
+                    card: card,
+                    fg: fg,
+                    sub: sub,
                   ),
                   const SizedBox(width: 10),
                   _StatCard(
-                    label: 'Total',
+                    label: s.totalLabel,
                     value: '${_mockImeis.length}',
                     icon: Icons.phone_android_rounded,
                     color: const Color(0xFF00AEEF),
-                    card: card, fg: fg, sub: sub,
+                    card: card,
+                    fg: fg,
+                    sub: sub,
                   ),
                 ],
               ),
 
               const SizedBox(height: 28),
 
-              // ── Recent Activity ──
+              // ── Recent activity ──
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Recent Activity',
+                  Text(s.recentActivity,
                       style: GoogleFonts.dmSans(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: fg)),
-                  Text('See all',
-                      style: TextStyle(
+                  Text(s.seeAll,
+                      style: const TextStyle(
                           fontSize: 13,
-                          color: const Color(0xFF00AEEF),
+                          color: Color(0xFF00AEEF),
                           fontWeight: FontWeight.w500)),
                 ],
               ),
@@ -299,9 +292,175 @@ class _HomeTab extends StatelessWidget {
   }
 }
 
-// ─── IMEIs Tab ───────────────────────────────────────────────────────────────
+// ─── Credit Card Widget ───────────────────────────────────────────────────────
+class _CreditCard extends StatelessWidget {
+  final bool isDark;
+  const _CreditCard({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF00AEEF), Color(0xFF0077B6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF00AEEF)
+                .withOpacity(isDark ? 0.25 : 0.3),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                s.availableCredit,
+                style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    letterSpacing: 0.3),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.circle,
+                        color: Colors.greenAccent, size: 7),
+                    const SizedBox(width: 5),
+                    Text(
+                      s.active,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Text.rich(
+            TextSpan(children: [
+              TextSpan(
+                text: '12 500',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 38,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.5,
+                    height: 1),
+              ),
+              TextSpan(
+                text: '  DZD',
+                style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.storefront_outlined,
+                      color: Colors.white60, size: 13),
+                  const SizedBox(width: 6),
+                  Text(
+                    S.of(context).sellerCity,
+                    style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 12),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.account_balance_wallet_outlined,
+                        color: Colors.white, size: 13),
+                    const SizedBox(width: 5),
+                    Text(
+                      s.useCredit,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Language Toggle ──────────────────────────────────────────────────────────
+class _LangToggle extends StatelessWidget {
+  final bool isDark;
+  const _LangToggle({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => languageNotifier.toggle(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withOpacity(0.07)
+              : Colors.black.withOpacity(0.05),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: isDark
+                  ? Colors.white.withOpacity(0.1)
+                  : Colors.black.withOpacity(0.07)),
+        ),
+        child: Text(
+          languageNotifier.isAr ? 'FR' : 'ع',
+          style: TextStyle(
+              color: isDark ? Colors.white70 : Colors.black54,
+              fontWeight: FontWeight.w700,
+              fontSize: 12),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── IMEIs Tab ────────────────────────────────────────────────────────────────
 class _ImeisTab extends StatefulWidget {
   const _ImeisTab();
+
   @override
   State<_ImeisTab> createState() => _ImeisTabState();
 }
@@ -312,7 +471,16 @@ class _ImeisTabState extends State<_ImeisTab> {
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    languageNotifier.addListener(_onLang);
+  }
+
+  void _onLang() => setState(() {});
+
+  @override
   void dispose() {
+    languageNotifier.removeListener(_onLang);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -329,6 +497,7 @@ class _ImeisTabState extends State<_ImeisTab> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF111111) : const Color(0xFFF5F7FA);
     final card = isDark ? const Color(0xFF1E1E1E) : Colors.white;
@@ -339,37 +508,32 @@ class _ImeisTabState extends State<_ImeisTab> {
     return Scaffold(
       backgroundColor: bg,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddImeiSheet(context, isDark, fg, sub),
+        onPressed: () => _showAddSheet(context, isDark, fg, sub),
         backgroundColor: const Color(0xFF00AEEF),
         elevation: 4,
         icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: Text(
-  'Add IMEI',
-  style: GoogleFonts.dmSans(
-    color: Colors.white,
-    fontWeight: FontWeight.w700,
-    fontSize: 13,
-  ),
-),
+          s.addImei,
+          style: GoogleFonts.dmSans(
+              color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+        ),
       ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ──
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Text('My IMEIs',
+              child: Text(s.myImeis,
                   style: GoogleFonts.dmSans(
                       fontSize: 26,
                       fontWeight: FontWeight.w800,
                       color: fg,
                       letterSpacing: -0.5)),
             ),
-
             const SizedBox(height: 16),
 
-            // ── Search ──
+            // Search
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Container(
@@ -387,7 +551,7 @@ class _ImeisTabState extends State<_ImeisTab> {
                   onChanged: (v) => setState(() => _query = v),
                   style: TextStyle(fontSize: 14, color: fg),
                   decoration: InputDecoration(
-                    hintText: 'Search IMEI or model...',
+                    hintText: s.searchImei,
                     hintStyle: TextStyle(color: sub, fontSize: 14),
                     prefixIcon:
                         Icon(Icons.search_rounded, color: sub, size: 20),
@@ -397,11 +561,13 @@ class _ImeisTabState extends State<_ImeisTab> {
                               _searchCtrl.clear();
                               setState(() => _query = '');
                             },
-                            child: Icon(Icons.close_rounded, color: sub, size: 18),
+                            child: Icon(Icons.close_rounded,
+                                color: sub, size: 18),
                           )
                         : null,
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                    contentPadding:
+                        const EdgeInsets.symmetric(vertical: 14),
                   ),
                 ),
               ),
@@ -409,14 +575,14 @@ class _ImeisTabState extends State<_ImeisTab> {
 
             const SizedBox(height: 12),
 
-            // ── Filter chips ──
+            // Filter chips
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: ['all', 'confirmed', 'pending', 'rejected']
                     .map((f) => _FilterChip(
-                          label: f == 'all' ? 'All' : _capitalize(f),
+                          label: f == 'all' ? s.allFilter : s.statusLabel(f),
                           selected: _filter == f,
                           onTap: () => setState(() => _filter = f),
                           color: _statusColor(f),
@@ -427,7 +593,7 @@ class _ImeisTabState extends State<_ImeisTab> {
 
             const SizedBox(height: 12),
 
-            // ── List ──
+            // List
             Expanded(
               child: _filtered.isEmpty
                   ? Center(
@@ -437,7 +603,7 @@ class _ImeisTabState extends State<_ImeisTab> {
                           Icon(Icons.phone_android_outlined,
                               size: 48, color: sub),
                           const SizedBox(height: 12),
-                          Text('No IMEIs found',
+                          Text(s.noImeis,
                               style: TextStyle(color: sub, fontSize: 14)),
                         ],
                       ),
@@ -459,7 +625,7 @@ class _ImeisTabState extends State<_ImeisTab> {
     );
   }
 
-  void _showAddImeiSheet(
+  void _showAddSheet(
       BuildContext context, bool isDark, Color fg, Color sub) {
     showModalBottomSheet(
       context: context,
@@ -469,9 +635,6 @@ class _ImeisTabState extends State<_ImeisTab> {
     );
   }
 
-  String _capitalize(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
-
   Color _statusColor(String s) => switch (s) {
         'confirmed' => const Color(0xFF22C55E),
         'pending' => const Color(0xFFF59E0B),
@@ -480,11 +643,12 @@ class _ImeisTabState extends State<_ImeisTab> {
       };
 }
 
-// ─── Add IMEI Bottom Sheet ───────────────────────────────────────────────────
+// ─── Add IMEI Sheet ───────────────────────────────────────────────────────────
 class _AddImeiSheet extends StatefulWidget {
   final bool isDark;
   final Color fg, sub;
-  const _AddImeiSheet({required this.isDark, required this.fg, required this.sub});
+  const _AddImeiSheet(
+      {required this.isDark, required this.fg, required this.sub});
 
   @override
   State<_AddImeiSheet> createState() => _AddImeiSheetState();
@@ -500,18 +664,19 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
     super.dispose();
   }
 
-  bool _validateImei(String v) => RegExp(r'^\d{15}$').hasMatch(v);
+  bool _validate(String v) => RegExp(r'^\d{15}$').hasMatch(v);
 
   void _submit() {
+    final s = S.of(context);
     final v = _imeiCtrl.text.trim();
-    if (!_validateImei(v)) {
-      setState(() => _error = 'IMEI must be exactly 15 digits.');
+    if (!_validate(v)) {
+      setState(() => _error = s.imeiInvalid);
       return;
     }
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('IMEI $v submitted successfully!'),
+        content: Text('${s.imeiSuccess} ($v)'),
         backgroundColor: const Color(0xFF22C55E),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -521,28 +686,31 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final card = widget.isDark ? const Color(0xFF1A1A1A) : Colors.white;
-    final inputFill = widget.isDark ? const Color(0xFF222222) : const Color(0xFFF9FAFB);
+    final inputFill =
+        widget.isDark ? const Color(0xFF222222) : const Color(0xFFF9FAFB);
     final borderCol = widget.isDark
         ? Colors.white.withOpacity(0.08)
         : Colors.black.withOpacity(0.08);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
         decoration: BoxDecoration(
           color: card,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle
             Center(
               child: Container(
-                width: 36, height: 4,
+                width: 36,
+                height: 4,
                 decoration: BoxDecoration(
                   color: widget.sub.withOpacity(0.3),
                   borderRadius: BorderRadius.circular(2),
@@ -551,28 +719,31 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
             ),
             const SizedBox(height: 20),
 
-            Text('Add IMEI',
+            Text(s.addImeiTitle,
                 style: GoogleFonts.dmSans(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     color: widget.fg)),
             const SizedBox(height: 4),
-            Text('Enter or scan the 15-digit IMEI number',
+            Text(s.addImeiSubtitle,
                 style: TextStyle(fontSize: 13, color: widget.sub)),
 
             const SizedBox(height: 24),
 
             // IMEI input
-            Container(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
               decoration: BoxDecoration(
                 color: inputFill,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: borderCol),
+                border: Border.all(
+                    color: _error != null ? Colors.redAccent : borderCol),
               ),
               child: TextField(
                 controller: _imeiCtrl,
                 keyboardType: TextInputType.number,
                 maxLength: 15,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() => _error = null),
                 style: TextStyle(
                     fontSize: 16,
@@ -591,34 +762,35 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
                       color: Color(0xFF00AEEF), size: 20),
                   counterText: '',
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                  contentPadding:
+                      const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
             ),
 
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.error_outline,
-                      color: Colors.redAccent, size: 14),
-                  const SizedBox(width: 6),
-                  Text(_error!,
-                      style: const TextStyle(
-                          color: Colors.redAccent, fontSize: 12)),
-                ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline,
+                        color: Colors.redAccent, size: 14),
+                    const SizedBox(width: 6),
+                    Text(_error!,
+                        style: const TextStyle(
+                            color: Colors.redAccent, fontSize: 12)),
+                  ],
+                ),
               ),
-            ],
 
             const SizedBox(height: 16),
 
             // Scan button
             GestureDetector(
               onTap: () {
-                // TODO: integrate camera scanner
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: const Text('Camera scanner coming soon'),
+                    content: Text(s.cameraSoon),
                     backgroundColor: const Color(0xFF00AEEF),
                     behavior: SnackBarBehavior.floating,
                     shape: RoundedRectangleBorder(
@@ -635,14 +807,14 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
                   border: Border.all(
                       color: const Color(0xFF00AEEF).withOpacity(0.2)),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.qr_code_scanner_rounded,
+                    const Icon(Icons.qr_code_scanner_rounded,
                         color: Color(0xFF00AEEF), size: 18),
-                    SizedBox(width: 8),
-                    Text('Scan Barcode',
-                        style: TextStyle(
+                    const SizedBox(width: 8),
+                    Text(s.scanBarcode,
+                        style: const TextStyle(
                             color: Color(0xFF00AEEF),
                             fontWeight: FontWeight.w600,
                             fontSize: 13)),
@@ -653,7 +825,7 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
 
             const SizedBox(height: 10),
 
-            // Submit button
+            // Submit
             GestureDetector(
               onTap: _submit,
               child: Container(
@@ -670,18 +842,17 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
                     ),
                   ],
                 ),
-child: Center(
-  child: Text(
-    'Submit IMEI',
-    style: GoogleFonts.dmSans(
-      color: Colors.white,
-      fontWeight: FontWeight.w700,
-      fontSize: 15,
-    ),
-  ),
-),
+                child: Center(
+                  child: Text(
+                    s.submitImei,
+                    style: GoogleFonts.dmSans(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15),
+                  ),
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -689,7 +860,7 @@ child: Center(
   }
 }
 
-// ─── Filter Chip ─────────────────────────────────────────────────────────────
+// ─── Filter Chip ──────────────────────────────────────────────────────────────
 class _FilterChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -732,7 +903,7 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-// ─── Stat Card ───────────────────────────────────────────────────────────────
+// ─── Stat Card ────────────────────────────────────────────────────────────────
 class _StatCard extends StatelessWidget {
   final String label, value;
   final IconData icon;
@@ -758,16 +929,15 @@ class _StatCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 10,
-            ),
+                color: Colors.black.withOpacity(0.04), blurRadius: 10),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 32, height: 32,
+              width: 32,
+              height: 32,
               decoration: BoxDecoration(
                 color: color.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(10),
@@ -781,8 +951,7 @@ class _StatCard extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: fg,
                     letterSpacing: -0.5)),
-            Text(label,
-                style: TextStyle(fontSize: 11, color: sub)),
+            Text(label, style: TextStyle(fontSize: 11, color: sub)),
           ],
         ),
       ),
@@ -790,7 +959,7 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-// ─── IMEI Tile ───────────────────────────────────────────────────────────────
+// ─── IMEI Tile ────────────────────────────────────────────────────────────────
 class ImeiTile extends StatelessWidget {
   final Map<String, String> data;
   final Color card, fg, sub;
@@ -819,8 +988,10 @@ class ImeiTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final status = data['status']!;
     final color = _statusColor(status);
+    final bonus = data['bonus'];
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -830,15 +1001,14 @@ class ImeiTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-          ),
+              color: Colors.black.withOpacity(0.03), blurRadius: 10),
         ],
       ),
       child: Row(
         children: [
           Container(
-            width: 42, height: 42,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: color.withOpacity(0.1),
               borderRadius: BorderRadius.circular(12),
@@ -869,21 +1039,31 @@ class ImeiTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: color.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  status[0].toUpperCase() + status.substring(1),
+                  s.statusLabel(status),
                   style: TextStyle(
                       color: color,
                       fontSize: 10,
                       fontWeight: FontWeight.w700),
                 ),
               ),
-              const SizedBox(height: 5),
-              Text(data['date']!,
+              const SizedBox(height: 4),
+              if (bonus != null && status == 'confirmed')
+                Text(
+                  '+$bonus DZD',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF22C55E),
+                      fontWeight: FontWeight.w700),
+                ),
+              const SizedBox(height: 2),
+              Text(S.of(context).formatMockDate(data['date']!),
                   style: TextStyle(fontSize: 10, color: sub)),
             ],
           ),
