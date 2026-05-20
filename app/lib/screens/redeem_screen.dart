@@ -7,11 +7,12 @@ import '../l10n/app_strings.dart';
 class _Operator {
   final String id;
   final String name;
-  final String taglineKey; // 'mobile' | 'adsl' — resolved to translated text at render time
+  final String taglineKey; // 'mobile' | 'adsl' | '4g'
   final Color primary;
   final Color secondary;
-  final IconData icon;
-  final List<String> services; // 'topup', 'adsl', '4g'
+  final String logoAsset;   // path under assets/logos/
+  final bool logoIsSvg;
+  final List<String> services;
 
   const _Operator({
     required this.id,
@@ -19,7 +20,8 @@ class _Operator {
     required this.taglineKey,
     required this.primary,
     required this.secondary,
-    required this.icon,
+    required this.logoAsset,
+    this.logoIsSvg = true,
     required this.services,
   });
 }
@@ -31,26 +33,49 @@ const _operators = [
     taglineKey: 'mobile',
     primary: Color(0xFFE8390E),
     secondary: Color(0xFFFF6B3D),
-    icon: Icons.signal_cellular_alt_rounded,
+    logoAsset: 'assets/logos/Logo_Djezzy_2015.png',
+    logoIsSvg: false,
     services: ['topup'],
   ),
   _Operator(
     id: 'mobilis',
     name: 'Mobilis',
     taglineKey: 'mobile',
-    primary: Color(0xFF00843D),
-    secondary: Color(0xFF00C35E),
-    icon: Icons.signal_cellular_alt_rounded,
+    primary: Color(0xFF3FAE2A),
+    secondary: Color(0xFF5FD043),
+    logoAsset: 'assets/logos/Mobilis.png',
+    logoIsSvg: false,
     services: ['topup'],
   ),
   _Operator(
-    id: 'at',
-    name: 'Algérie Télécom',
+    id: 'ooredoo',
+    name: 'Ooredoo',
+    taglineKey: 'mobile',
+    primary: Color(0xFFED1C24),
+    secondary: Color(0xFFFF4D53),
+    logoAsset: 'assets/logos/ooredoo.png',
+    logoIsSvg: false,
+    services: ['topup'],
+  ),
+  _Operator(
+    id: 'idoom_adsl',
+    name: 'Idoom ADSL',
     taglineKey: 'adsl',
-    primary: Color(0xFF003087),
-    secondary: Color(0xFF0050D0),
-    icon: Icons.router_rounded,
-    services: ['adsl', '4g'],
+    primary: Color(0xFF6B21A8),
+    secondary: Color(0xFF9333EA),
+    logoAsset: 'assets/logos/Idoom_adsl.png',
+    logoIsSvg: false,
+    services: ['adsl'],
+  ),
+  _Operator(
+    id: 'idoom_4g',
+    name: 'Idoom 4G',
+    taglineKey: '4g',
+    primary: Color(0xFF1D4ED8),
+    secondary: Color(0xFF3B82F6),
+    logoAsset: 'assets/logos/idoom-4g-seeklogo.png',
+    logoIsSvg: false,
+    services: ['4g'],
   ),
 ];
 
@@ -368,14 +393,13 @@ class _OperatorCard extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [operator.primary, operator.secondary],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(operator.icon, color: Colors.white, size: 22),
+              padding: const EdgeInsets.all(8),
+              child: operator.logoIsSvg
+                  ? Image.asset(operator.logoAsset, fit: BoxFit.contain)
+                  : Image.asset(operator.logoAsset, fit: BoxFit.contain),
             ),
 
             const SizedBox(width: 16),
@@ -557,14 +581,13 @@ class _RechargeSheetState extends State<_RechargeSheet> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [op.primary, op.secondary],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(op.icon, color: Colors.white, size: 20),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Image.asset(op.logoAsset, fit: BoxFit.contain),
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Column(
