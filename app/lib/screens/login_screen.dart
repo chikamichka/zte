@@ -1,10 +1,10 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../widgets/app_widgets.dart';
 import 'home_screen.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,10 +19,6 @@ class _LoginScreenState extends State<LoginScreen>
   bool _obscure = true;
   bool _loading = false;
   String? _error;
-
-  late final AnimationController _bgCtrl = AnimationController(
-      vsync: this, duration: const Duration(seconds: 20))
-    ..repeat();
 
   late final AnimationController _formCtrl = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 700));
@@ -46,7 +42,6 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void dispose() {
     languageNotifier.removeListener(_onLang);
-    _bgCtrl.dispose();
     _formCtrl.dispose();
     _userCtrl.dispose();
     _passCtrl.dispose();
@@ -90,16 +85,6 @@ class _LoginScreenState extends State<LoginScreen>
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          // ── Animated grid background ──
-          Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _bgCtrl,
-              builder: (_, __) => CustomPaint(
-                painter: _GridPainter(progress: _bgCtrl.value, isDark: isDark),
-              ),
-            ),
-          ),
-
           // ── Form ──
           SafeArea(
             child: SingleChildScrollView(
@@ -127,15 +112,16 @@ class _LoginScreenState extends State<LoginScreen>
 
                     // Headline
                     Text(
-                      s.welcomeBack,
+                      'Bon retour.',
                       textAlign: isAr ? TextAlign.right : TextAlign.left,
                       style: isAr
                           ? TextStyle(
                               fontSize: 38, height: 1.2,
                               color: fg, fontWeight: FontWeight.w800)
-                          : GoogleFonts.dmSerifDisplay(
-                              fontSize: 44, height: 1.05,
-                              color: fg, fontStyle: FontStyle.italic),
+                          : TextStyle(
+                              fontSize: 40, height: 1.1,
+                              color: fg, fontWeight: FontWeight.w700,
+                              letterSpacing: -1.0),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -207,7 +193,39 @@ class _LoginScreenState extends State<LoginScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 32),
+                    const SizedBox(height: 28),
+
+                    // ── Sign-up link ──
+                    Center(
+                      child: GestureDetector(
+                        onTap: () => Navigator.of(context).push(
+                          PageRouteBuilder(
+                            pageBuilder: (_, a, __) => const SignupScreen(),
+                            transitionsBuilder: (_, a, __, child) =>
+                                FadeTransition(opacity: a, child: child),
+                            transitionDuration:
+                                const Duration(milliseconds: 350),
+                          ),
+                        ),
+                        child: RichText(
+                          text: TextSpan(
+                            style: TextStyle(fontSize: 13, color: sub),
+                            children: [
+                              const TextSpan(text: 'Pas encore de compte ? '),
+                              TextSpan(
+                                text: "S'inscrire",
+                                style: TextStyle(
+                                  color: cyan,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 24),
                     Center(
                       child: Text(s.footer,
                           style: TextStyle(fontSize: 12, color: sub)),
@@ -222,50 +240,4 @@ class _LoginScreenState extends State<LoginScreen>
       ),
     );
   }
-}
-
-// ─── Grid Painter ─────────────────────────────────────────────────────────────
-class _GridPainter extends CustomPainter {
-  final double progress;
-  final bool isDark;
-  const _GridPainter({required this.progress, required this.isDark});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = (isDark ? Colors.white : AppColors.cyan)
-          .withOpacity(isDark ? 0.03 : 0.04)
-      ..strokeWidth = 0.5
-      ..style = PaintingStyle.stroke;
-
-    const spacing = 32.0;
-    final cols = (size.width / spacing).ceil() + 1;
-    final rows = (size.height / spacing).ceil() + 1;
-    for (int i = 0; i < cols; i++) {
-      canvas.drawLine(
-          Offset(i * spacing, 0), Offset(i * spacing, size.height), gridPaint);
-    }
-    for (int j = 0; j < rows; j++) {
-      canvas.drawLine(
-          Offset(0, j * spacing), Offset(size.width, j * spacing), gridPaint);
-    }
-
-    void drawDot(double x, double y, double r, double opacity) {
-      canvas.drawCircle(
-        Offset(x, y),
-        r,
-        Paint()
-          ..color = AppColors.cyan.withOpacity(opacity)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 2),
-      );
-    }
-
-    drawDot((progress * size.width * 1.4) % size.width,
-        (progress * size.height * 0.7) % size.height, 4, 0.5);
-    drawDot(size.width - (progress * size.width * 1.1) % size.width,
-        (progress * size.height * 1.3) % size.height, 3, 0.3);
-  }
-
-  @override
-  bool shouldRepaint(_GridPainter old) => old.progress != progress;
 }
