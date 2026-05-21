@@ -4,44 +4,87 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_strings.dart';
 import 'profile_screen.dart';
 import 'redeem_screen.dart';
+import 'scan_screen.dart';
+import 'imei_detail_screen.dart';
 
 // ─── Mock Data ────────────────────────────────────────────────────────────────
-const _mockImeis = [
-  {
-    'imei': '354678901234561',
-    'model': 'ZTE Blade V50',
-    'status': 'confirmed',
-    'date': '17 mai 2026',
-    'bonus': '500'
-  },
-  {
-    'imei': '354678901234562',
-    'model': 'ZTE Axon 60',
-    'status': 'pending',
-    'date': '17 mai 2026',
-    'bonus': '750'
-  },
-  {
-    'imei': '354678901234563',
-    'model': 'ZTE Blade V50',
-    'status': 'confirmed',
-    'date': '16 mai 2026',
-    'bonus': '500'
-  },
-  {
-    'imei': '354678901234564',
-    'model': 'ZTE Nubia Z70',
-    'status': 'rejected',
-    'date': '15 mai 2026',
-    'bonus': '1000'
-  },
-  {
-    'imei': '354678901234565',
-    'model': 'ZTE Axon 60',
-    'status': 'confirmed',
-    'date': '14 mai 2026',
-    'bonus': '750'
-  },
+// ─── ImeiEntry model ─────────────────────────────────────────────────────────
+class ImeiEntry {
+  final String imei;
+  final String model;
+  final String status;
+  final String date;
+  final String bonus;
+  final List<AttachedFile> attachments;
+
+  const ImeiEntry({
+    required this.imei,
+    required this.model,
+    required this.status,
+    required this.date,
+    required this.bonus,
+    this.attachments = const [],
+  });
+
+  ImeiEntry copyWithFiles(List<AttachedFile> files) => ImeiEntry(
+        imei: imei,
+        model: model,
+        status: status,
+        date: date,
+        bonus: bonus,
+        attachments: files,
+      );
+
+  // Legacy helper to keep existing map-based code working during transition
+  Map<String, String> toMap() => {
+        'imei': imei,
+        'model': model,
+        'status': status,
+        'date': date,
+        'bonus': bonus,
+      };
+}
+
+// ─── Data Models ──────────────────────────────────────────────────────────────
+
+class AttachedFile {
+  final String path;
+  final String name;
+  final String extension;
+  final bool isImage;
+
+  const AttachedFile({
+    required this.path,
+    required this.name,
+    required this.extension,
+    required this.isImage,
+  });
+
+  factory AttachedFile.image(String path) {
+    final name = path.split('/').last;
+    final ext = name.contains('.') ? name.split('.').last : 'jpg';
+    return AttachedFile(
+        path: path,
+        name: name,
+        extension: ext,
+        isImage: true);
+  }
+
+  factory AttachedFile.fromPlatform(dynamic f) {
+    final path = f.path as String;
+    final name = f.name as String;
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext);
+    return AttachedFile(path: path, name: name, extension: ext, isImage: isImage);
+  }
+}
+
+final _mockImeis = <ImeiEntry>[
+  ImeiEntry(imei: '354678901234561', model: 'ZTE Blade V50',  status: 'confirmed', date: '17 mai 2026', bonus: '500'),
+  ImeiEntry(imei: '354678901234562', model: 'ZTE Axon 60',    status: 'pending',   date: '17 mai 2026', bonus: '750'),
+  ImeiEntry(imei: '354678901234563', model: 'ZTE Blade V50',  status: 'confirmed', date: '16 mai 2026', bonus: '500'),
+  ImeiEntry(imei: '354678901234564', model: 'ZTE Nubia Z70',  status: 'rejected',  date: '15 mai 2026', bonus: '1000'),
+  ImeiEntry(imei: '354678901234565', model: 'ZTE Axon 60',    status: 'confirmed', date: '14 mai 2026', bonus: '750'),
 ];
 
 // ─── Root Shell ───────────────────────────────────────────────────────────────
@@ -54,13 +97,17 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  final List<ImeiEntry> _imeis = List.from(_mockImeis);
 
-  // Must NOT be static/const — screens need to rebuild on language change
-  final _screens = const [
-    _HomeTab(),
-    _ImeisTab(),
-    RedeemScreen(),
-    ProfileScreen(),
+  void _addImei(ImeiEntry entry) {
+    setState(() => _imeis.insert(0, entry));
+  }
+
+  List<Widget> get _screens => [
+    _HomeTab(imeis: _imeis),
+    _ImeisTab(imeis: _imeis, onAdd: _addImei),
+    const RedeemScreen(),
+    const ProfileScreen(),
   ];
 
   @override
@@ -129,7 +176,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
 // ─── Home Tab ─────────────────────────────────────────────────────────────────
 class _HomeTab extends StatefulWidget {
-  const _HomeTab();
+  final List<ImeiEntry> imeis;
+  const _HomeTab({required this.imeis});
 
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -160,8 +208,8 @@ class _HomeTabState extends State<_HomeTab> {
     final sub = isDark ? Colors.grey[500]! : Colors.grey[500]!;
 
     final confirmed =
-        _mockImeis.where((e) => e['status'] == 'confirmed').length;
-    final pending = _mockImeis.where((e) => e['status'] == 'pending').length;
+        widget.imeis.where((e) => e.status == 'confirmed').length;
+    final pending = widget.imeis.where((e) => e.status == 'pending').length;
 
     return Scaffold(
       backgroundColor: bg,
@@ -252,7 +300,7 @@ class _HomeTabState extends State<_HomeTab> {
                   const SizedBox(width: 10),
                   _StatCard(
                     label: s.totalLabel,
-                    value: '${_mockImeis.length}',
+                    value: '${widget.imeis.length}',
                     icon: Icons.phone_android_rounded,
                     color: const Color(0xFF00AEEF),
                     card: card,
@@ -281,7 +329,7 @@ class _HomeTabState extends State<_HomeTab> {
                 ],
               ),
               const SizedBox(height: 12),
-              ..._mockImeis
+              ...widget.imeis
                   .take(3)
                   .map((e) => ImeiTile(data: e, card: card, fg: fg, sub: sub)),
             ],
@@ -459,7 +507,9 @@ class _LangToggle extends StatelessWidget {
 
 // ─── IMEIs Tab ────────────────────────────────────────────────────────────────
 class _ImeisTab extends StatefulWidget {
-  const _ImeisTab();
+  final List<ImeiEntry> imeis;
+  final void Function(ImeiEntry) onAdd;
+  const _ImeisTab({required this.imeis, required this.onAdd});
 
   @override
   State<_ImeisTab> createState() => _ImeisTabState();
@@ -485,12 +535,12 @@ class _ImeisTabState extends State<_ImeisTab> {
     super.dispose();
   }
 
-  List<Map<String, String>> get _filtered {
-    return _mockImeis.where((e) {
-      final matchFilter = _filter == 'all' || e['status'] == _filter;
+  List<ImeiEntry> get _filtered {
+    return widget.imeis.where((e) {
+      final matchFilter = _filter == 'all' || e.status == _filter;
       final matchQuery = _query.isEmpty ||
-          e['imei']!.contains(_query) ||
-          e['model']!.toLowerCase().contains(_query.toLowerCase());
+          e.imei.contains(_query) ||
+          e.model.toLowerCase().contains(_query.toLowerCase());
       return matchFilter && matchQuery;
     }).toList();
   }
@@ -616,6 +666,12 @@ class _ImeisTabState extends State<_ImeisTab> {
                         card: card,
                         fg: fg,
                         sub: sub,
+                        onUpdate: (updated) {
+                          final idx = widget.imeis.indexOf(_filtered[i]);
+                          if (idx != -1) {
+                            setState(() => widget.imeis[idx] = updated);
+                          }
+                        },
                       ),
                     ),
             ),
@@ -631,7 +687,12 @@ class _ImeisTabState extends State<_ImeisTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddImeiSheet(isDark: isDark, fg: fg, sub: sub),
+      builder: (_) => _AddImeiSheet(
+        isDark: isDark,
+        fg: fg,
+        sub: sub,
+        onAdd: widget.onAdd,
+      ),
     );
   }
 
@@ -647,8 +708,9 @@ class _ImeisTabState extends State<_ImeisTab> {
 class _AddImeiSheet extends StatefulWidget {
   final bool isDark;
   final Color fg, sub;
+  final void Function(ImeiEntry) onAdd;
   const _AddImeiSheet(
-      {required this.isDark, required this.fg, required this.sub});
+      {required this.isDark, required this.fg, required this.sub, required this.onAdd});
 
   @override
   State<_AddImeiSheet> createState() => _AddImeiSheetState();
@@ -673,6 +735,16 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
       setState(() => _error = s.imeiInvalid);
       return;
     }
+    final now = DateTime.now();
+    final dateStr = '${now.day} ${_monthName(now.month)} ${now.year}';
+    final entry = ImeiEntry(
+      imei: v,
+      model: 'ZTE Device',
+      status: 'pending',
+      date: dateStr,
+      bonus: '0',
+    );
+    widget.onAdd(entry);
     Navigator.pop(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -683,6 +755,11 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
       ),
     );
   }
+
+  String _monthName(int m) => const [
+    '', 'jan', 'fév', 'mar', 'avr', 'mai', 'juin',
+    'juil', 'août', 'sep', 'oct', 'nov', 'déc'
+  ][m];
 
   @override
   Widget build(BuildContext context) {
@@ -787,16 +864,15 @@ class _AddImeiSheetState extends State<_AddImeiSheet> {
 
             // Scan button
             GestureDetector(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(s.cameraSoon),
-                    backgroundColor: const Color(0xFF00AEEF),
-                    behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
-                  ),
-                );
+              onTap: () async {
+                FocusScope.of(context).unfocus();
+                final imei = await ScanScreen.push(context);
+                if (imei != null && mounted) {
+                  setState(() {
+                    _imeiCtrl.text = imei;
+                    _error = null;
+                  });
+                }
               },
               child: Container(
                 width: double.infinity,
@@ -961,8 +1037,9 @@ class _StatCard extends StatelessWidget {
 
 // ─── IMEI Tile ────────────────────────────────────────────────────────────────
 class ImeiTile extends StatelessWidget {
-  final Map<String, String> data;
+  final ImeiEntry data;
   final Color card, fg, sub;
+  final void Function(ImeiEntry updated)? onUpdate;
 
   const ImeiTile({
     super.key,
@@ -970,6 +1047,7 @@ class ImeiTile extends StatelessWidget {
     required this.card,
     required this.fg,
     required this.sub,
+    this.onUpdate,
   });
 
   Color _statusColor(String s) => switch (s) {
@@ -989,11 +1067,19 @@ class ImeiTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final status = data['status']!;
+    final status = data.status;
     final color = _statusColor(status);
-    final bonus = data['bonus'];
+    final bonus = data.bonus;
 
-    return Container(
+    return GestureDetector(
+      onTap: onUpdate == null ? null : () {
+        ImeiDetailScreen.push(
+          context,
+          entry: data,
+          onUpdate: onUpdate!,
+        );
+      },
+      child: Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1020,13 +1106,13 @@ class ImeiTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(data['model']!,
+                Text(data.model,
                     style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
                         color: fg)),
                 const SizedBox(height: 3),
-                Text(data['imei']!,
+                Text(data.imei,
                     style: TextStyle(
                         fontSize: 11,
                         color: sub,
@@ -1063,12 +1149,12 @@ class ImeiTile extends StatelessWidget {
                       fontWeight: FontWeight.w700),
                 ),
               const SizedBox(height: 2),
-              Text(S.of(context).formatMockDate(data['date']!),
+              Text(S.of(context).formatMockDate(data.date),
                   style: TextStyle(fontSize: 10, color: sub)),
             ],
           ),
         ],
       ),
-    );
+    ));
   }
 }
