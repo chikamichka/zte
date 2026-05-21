@@ -38,6 +38,7 @@ class ImeiEntry {
   final String date;
   final String bonus;
   final List<AttachedFile> attachments;
+  final AttachedFile? garantie;
 
   const ImeiEntry({
     required this.imei,
@@ -46,11 +47,33 @@ class ImeiEntry {
     required this.date,
     required this.bonus,
     this.attachments = const [],
+    this.garantie,
   });
 
   ImeiEntry copyWithFiles(List<AttachedFile> files) => ImeiEntry(
         imei: imei, model: model, status: status,
-        date: date, bonus: bonus, attachments: files,
+        date: date, bonus: bonus,
+        attachments: files,
+        garantie: garantie,
+      );
+
+  ImeiEntry copyWith({
+    String? imei,
+    String? model,
+    String? status,
+    String? date,
+    String? bonus,
+    List<AttachedFile>? attachments,
+    AttachedFile? garantie,
+  }) =>
+      ImeiEntry(
+        imei:        imei        ?? this.imei,
+        model:       model       ?? this.model,
+        status:      status      ?? this.status,
+        date:        date        ?? this.date,
+        bonus:       bonus       ?? this.bonus,
+        attachments: attachments ?? this.attachments,
+        garantie:    garantie    ?? this.garantie,
       );
 }
 

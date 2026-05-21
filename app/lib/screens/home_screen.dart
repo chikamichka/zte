@@ -6,10 +6,9 @@ import '../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/imei_tile.dart';
-import 'imei_detail_screen.dart';
+import 'add_imei_sheet.dart';
 import 'profile_screen.dart';
 import 'redeem_screen.dart';
-import 'scan_screen.dart';
 
 // ─── Root Shell ───────────────────────────────────────────────────────────────
 class HomeScreen extends StatefulWidget {
@@ -111,8 +110,8 @@ class _HomeTabState extends State<_HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final s    = S.of(context);
-    final t    = AppTheme.of(context);
+    final s         = S.of(context);
+    final t         = AppTheme.of(context);
     final confirmed = widget.imeis.where((e) => e.status == 'confirmed').length;
     final pending   = widget.imeis.where((e) => e.status == 'pending').length;
 
@@ -125,61 +124,16 @@ class _HomeTabState extends State<_HomeTab> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 8),
-
-              // ── Header row ──
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.greeting, style: TextStyle(fontSize: 13, color: t.sub)),
-                      const SizedBox(height: 2),
-                      Text(s.sellerDisplayName,
-                          style: GoogleFonts.dmSans(
-                              fontSize: 22, fontWeight: FontWeight.w700, color: t.fg)),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      // Avatar
-                      Container(
-                        width: 44, height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.cyan.withOpacity(0.12),
-                          borderRadius: AppRadius.bsm,
-                          border: Border.all(color: AppColors.cyan.withOpacity(0.2)),
-                        ),
-                        child: const Center(
-                          child: Text('SN',
-                              style: TextStyle(
-                                  color: AppColors.cyan,
-                                  fontWeight: FontWeight.w700, fontSize: 14)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
+              _HomeHeader(t: t, s: s),
               const SizedBox(height: 24),
               _CreditCard(isDark: t.isDark),
               const SizedBox(height: 20),
-
-              // ── Stats row ──
-              Row(
-                children: [
-                  _StatCard(label: s.confirmedLabel, value: '$confirmed',
-                      icon: Icons.check_circle_outline_rounded, color: AppColors.green),
-                  const SizedBox(width: 10),
-                  _StatCard(label: s.pendingLabel, value: '$pending',
-                      icon: Icons.schedule_rounded, color: AppColors.amber),
-                  const SizedBox(width: 10),
-                  _StatCard(label: s.totalLabel, value: '${widget.imeis.length}',
-                      icon: Icons.phone_android_rounded, color: AppColors.cyan),
-                ],
+              _StatsRow(
+                confirmed: confirmed,
+                pending: pending,
+                total: widget.imeis.length,
+                s: s,
               ),
-
               const SizedBox(height: 28),
               SectionHeader(title: s.recentActivity, trailing: s.seeAll),
               const SizedBox(height: 12),
@@ -188,6 +142,73 @@ class _HomeTabState extends State<_HomeTab> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─── Home Header ──────────────────────────────────────────────────────────────
+class _HomeHeader extends StatelessWidget {
+  final AppTheme t;
+  final S s;
+  const _HomeHeader({required this.t, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.greeting, style: TextStyle(fontSize: 13, color: t.sub)),
+            const SizedBox(height: 2),
+            Text(s.sellerDisplayName,
+                style: GoogleFonts.dmSans(
+                    fontSize: 22, fontWeight: FontWeight.w700, color: t.fg)),
+          ],
+        ),
+        // Avatar
+        Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(
+            color: AppColors.cyan.withOpacity(0.12),
+            borderRadius: AppRadius.bsm,
+            border: Border.all(color: AppColors.cyan.withOpacity(0.2)),
+          ),
+          child: const Center(
+            child: Text('SN',
+                style: TextStyle(
+                    color: AppColors.cyan,
+                    fontWeight: FontWeight.w700, fontSize: 14)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ─── Stats Row ────────────────────────────────────────────────────────────────
+class _StatsRow extends StatelessWidget {
+  final int confirmed, pending, total;
+  final S s;
+  const _StatsRow({
+    required this.confirmed, required this.pending,
+    required this.total, required this.s,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _StatCard(label: s.confirmedLabel, value: '$confirmed',
+            icon: Icons.check_circle_outline_rounded, color: AppColors.green),
+        const SizedBox(width: 10),
+        _StatCard(label: s.pendingLabel, value: '$pending',
+            icon: Icons.schedule_rounded, color: AppColors.amber),
+        const SizedBox(width: 10),
+        _StatCard(label: s.totalLabel, value: '$total',
+            icon: Icons.phone_android_rounded, color: AppColors.cyan),
+      ],
     );
   }
 }
@@ -226,22 +247,7 @@ class _CreditCard extends StatelessWidget {
               Text(s.availableCredit,
                   style: const TextStyle(
                       color: Colors.white70, fontSize: 12, letterSpacing: 0.3)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.circle, color: Colors.greenAccent, size: 7),
-                    const SizedBox(width: 5),
-                    Text(s.active,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-              ),
+              _ActiveBadge(label: s.active),
             ],
           ),
           const SizedBox(height: 10),
@@ -264,30 +270,15 @@ class _CreditCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.storefront_outlined, color: Colors.white60, size: 13),
+                  const Icon(Icons.storefront_outlined,
+                      color: Colors.white60, size: 13),
                   const SizedBox(width: 6),
-                  Text(S.of(context).sellerCity,
+                  Text(s.sellerCity,
                       style: TextStyle(
                           color: Colors.white.withOpacity(0.7), fontSize: 12)),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.18),
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.account_balance_wallet_outlined,
-                        color: Colors.white, size: 13),
-                    const SizedBox(width: 5),
-                    Text(s.useCredit,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ],
-                ),
-              ),
+              _UseCreditButton(label: s.useCredit),
             ],
           ),
         ],
@@ -296,7 +287,58 @@ class _CreditCard extends StatelessWidget {
   }
 }
 
-// ─── Stat Card ───────────────────────────────────────────────────────────────
+class _ActiveBadge extends StatelessWidget {
+  final String label;
+  const _ActiveBadge({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.2),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.circle, color: Colors.greenAccent, size: 7),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+}
+
+class _UseCreditButton extends StatelessWidget {
+  final String label;
+  const _UseCreditButton({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.18),
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.account_balance_wallet_outlined,
+              color: Colors.white, size: 13),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Stat Card ────────────────────────────────────────────────────────────────
 class _StatCard extends StatelessWidget {
   final String label, value;
   final IconData icon;
@@ -414,84 +456,23 @@ class _ImeisTabState extends State<_ImeisTab> {
                       color: t.fg, letterSpacing: -0.5)),
             ),
             const SizedBox(height: 16),
-
-            // ── Search ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: t.inputFill,
-                  borderRadius: AppRadius.bsm,
-                  border: Border.all(color: t.borderColor),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
-                  style: TextStyle(fontSize: 14, color: t.fg),
-                  decoration: InputDecoration(
-                    hintText: s.searchImei,
-                    hintStyle: TextStyle(color: t.sub, fontSize: 14),
-                    prefixIcon: Icon(Icons.search_rounded, color: t.sub, size: 20),
-                    suffixIcon: _query.isNotEmpty
-                        ? GestureDetector(
-                            onTap: () {
-                              _searchCtrl.clear();
-                              setState(() => _query = '');
-                            },
-                            child: Icon(Icons.close_rounded, color: t.sub, size: 18),
-                          )
-                        : null,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
+            _ImeiSearchBar(
+              controller: _searchCtrl,
+              query: _query,
+              onChanged: (v) => setState(() => _query = v),
+              onClear: () { _searchCtrl.clear(); setState(() => _query = ''); },
+              t: t, s: s,
             ),
             const SizedBox(height: 12),
-
-            // ── Filter chips ──
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: ['all', 'confirmed', 'pending', 'rejected']
-                    .map((f) => _FilterChip(
-                          label: f == 'all' ? s.allFilter : s.statusLabel(f),
-                          selected: _filter == f,
-                          onTap: () => setState(() => _filter = f),
-                          color: _statusColor(f),
-                        ))
-                    .toList(),
-              ),
+            _FilterChips(
+              filter: _filter,
+              onSelect: (f) => setState(() => _filter = f),
+              statusColor: _statusColor,
+              s: s,
             ),
             const SizedBox(height: 12),
-
-            // ── List ──
-            Expanded(
-              child: _filtered.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.phone_android_outlined, size: 48, color: t.sub),
-                          const SizedBox(height: 12),
-                          Text(s.noImeis,
-                              style: TextStyle(color: t.sub, fontSize: 14)),
-                        ],
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-                      itemCount: _filtered.length,
-                      itemBuilder: (_, i) => ImeiTile(
-                        data: _filtered[i],
-                        onUpdate: (updated) {
-                          final idx = widget.imeis.indexOf(_filtered[i]);
-                          if (idx != -1) setState(() => widget.imeis[idx] = updated);
-                        },
-                      ),
-                    ),
-            ),
+            Expanded(child: _ImeiList(filtered: _filtered, imeis: widget.imeis,
+                onUpdate: setState, t: t, s: s)),
           ],
         ),
       ),
@@ -503,7 +484,86 @@ class _ImeisTabState extends State<_ImeisTab> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddImeiSheet(onAdd: widget.onAdd),
+      builder: (_) => AddImeiSheet(onAdd: widget.onAdd),
+    );
+  }
+}
+
+// ─── IMEI Search Bar ──────────────────────────────────────────────────────────
+class _ImeiSearchBar extends StatelessWidget {
+  final TextEditingController controller;
+  final String query;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+  final AppTheme t;
+  final S s;
+
+  const _ImeiSearchBar({
+    required this.controller, required this.query,
+    required this.onChanged,  required this.onClear,
+    required this.t, required this.s,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.inputFill,
+          borderRadius: AppRadius.bsm,
+          border: Border.all(color: t.borderColor),
+        ),
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          style: TextStyle(fontSize: 14, color: t.fg),
+          decoration: InputDecoration(
+            hintText: s.searchImei,
+            hintStyle: TextStyle(color: t.sub, fontSize: 14),
+            prefixIcon: Icon(Icons.search_rounded, color: t.sub, size: 20),
+            suffixIcon: query.isNotEmpty
+                ? GestureDetector(
+                    onTap: onClear,
+                    child: Icon(Icons.close_rounded, color: t.sub, size: 18),
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Filter Chips ─────────────────────────────────────────────────────────────
+class _FilterChips extends StatelessWidget {
+  final String filter;
+  final ValueChanged<String> onSelect;
+  final Color Function(String) statusColor;
+  final S s;
+
+  const _FilterChips({
+    required this.filter, required this.onSelect,
+    required this.statusColor, required this.s,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: ['all', 'confirmed', 'pending', 'rejected']
+            .map((f) => _FilterChip(
+                  label: f == 'all' ? s.allFilter : s.statusLabel(f),
+                  selected: filter == f,
+                  onTap: () => onSelect(f),
+                  color: statusColor(f),
+                ))
+            .toList(),
+      ),
     );
   }
 }
@@ -549,110 +609,42 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-// ─── Add IMEI Sheet ───────────────────────────────────────────────────────────
-class _AddImeiSheet extends StatefulWidget {
-  final void Function(ImeiEntry) onAdd;
-  const _AddImeiSheet({required this.onAdd});
-  @override
-  State<_AddImeiSheet> createState() => _AddImeiSheetState();
-}
+// ─── IMEI List ────────────────────────────────────────────────────────────────
+class _ImeiList extends StatelessWidget {
+  final List<ImeiEntry> filtered;
+  final List<ImeiEntry> imeis;
+  final void Function(void Function()) onUpdate;
+  final AppTheme t;
+  final S s;
 
-class _AddImeiSheetState extends State<_AddImeiSheet> {
-  final _imeiCtrl = TextEditingController();
-  String? _error;
-
-  @override
-  void dispose() {
-    _imeiCtrl.dispose();
-    super.dispose();
-  }
-
-  bool _validate(String v) => RegExp(r'^\d{15}$').hasMatch(v);
-
-  void _submit() {
-    final s = S.of(context);
-    final v = _imeiCtrl.text.trim();
-    if (!_validate(v)) {
-      setState(() => _error = s.imeiInvalid);
-      return;
-    }
-    final now = DateTime.now();
-    final dateStr = '${now.day} ${_monthFr(now.month)} ${now.year}';
-    widget.onAdd(ImeiEntry(
-        imei: v, model: 'ZTE Device',
-        status: 'pending', date: dateStr, bonus: '0'));
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${s.imeiSuccess} ($v)'),
-      backgroundColor: AppColors.green,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.bsm),
-    ));
-  }
-
-  String _monthFr(int m) => const [
-        '', 'jan', 'fév', 'mar', 'avr', 'mai', 'juin',
-        'juil', 'août', 'sep', 'oct', 'nov', 'déc'
-      ][m];
+  const _ImeiList({
+    required this.filtered, required this.imeis,
+    required this.onUpdate, required this.t, required this.s,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final s = S.of(context);
-    final t = AppTheme.of(context);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+    if (filtered.isEmpty) {
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SheetHandle(),
-            const SizedBox(height: 20),
-            Text(s.addImeiTitle,
-                style: GoogleFonts.dmSans(
-                    fontSize: 20, fontWeight: FontWeight.w800, color: t.fg)),
-            const SizedBox(height: 4),
-            Text(s.addImeiSubtitle,
-                style: TextStyle(fontSize: 13, color: t.sub)),
-            const SizedBox(height: 24),
-
-            // IMEI input
-            AppInputField(
-              controller: _imeiCtrl,
-              hint: '000000000000000',
-              prefixIcon: Icons.phone_android_outlined,
-              keyboardType: TextInputType.number,
-              maxLength: 15,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setState(() => _error = null),
-              hasError: _error != null,
-            ),
-            if (_error != null) ErrorRow(text: _error!),
-
-            const SizedBox(height: 16),
-
-            OutlineButton(
-              label: s.scanBarcode,
-              icon: Icons.qr_code_scanner_rounded,
-              onTap: () async {
-                FocusScope.of(context).unfocus();
-                final imei = await ScanScreen.push(context);
-                if (imei != null && mounted) {
-                  setState(() { _imeiCtrl.text = imei; _error = null; });
-                }
-              },
-            ),
-
-            const SizedBox(height: 10),
-            PrimaryButton(label: s.submitImei, onTap: _submit),
+            Icon(Icons.phone_android_outlined, size: 48, color: t.sub),
+            const SizedBox(height: 12),
+            Text(s.noImeis, style: TextStyle(color: t.sub, fontSize: 14)),
           ],
         ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      itemCount: filtered.length,
+      itemBuilder: (_, i) => ImeiTile(
+        data: filtered[i],
+        onUpdate: (updated) {
+          final idx = imeis.indexOf(filtered[i]);
+          if (idx != -1) onUpdate(() => imeis[idx] = updated);
+        },
       ),
     );
   }

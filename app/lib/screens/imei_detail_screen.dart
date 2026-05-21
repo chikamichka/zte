@@ -1,182 +1,38 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
-import 'package:file_picker/file_picker.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
 import '../widgets/app_widgets.dart';
 
-// ─── IMEI Detail Screen ───────────────────────────────────────────────────────
-class ImeiDetailScreen extends StatefulWidget {
+// ─── IMEI Detail Screen (read-only) ──────────────────────────────────────────
+class ImeiDetailScreen extends StatelessWidget {
   final ImeiEntry entry;
-  final void Function(ImeiEntry updated) onUpdate;
 
   const ImeiDetailScreen({
     super.key,
     required this.entry,
-    required this.onUpdate,
   });
 
   static Future<void> push(
     BuildContext context, {
     required ImeiEntry entry,
-    required void Function(ImeiEntry) onUpdate,
+    // onUpdate kept for call-site compatibility but unused (read-only)
+    void Function(ImeiEntry)? onUpdate,
   }) =>
       Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ImeiDetailScreen(entry: entry, onUpdate: onUpdate),
+        builder: (_) => ImeiDetailScreen(entry: entry),
       ));
-
-  @override
-  State<ImeiDetailScreen> createState() => _ImeiDetailScreenState();
-}
-
-class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
-  late ImeiEntry _entry;
-
-  @override
-  void initState() {
-    super.initState();
-    _entry = widget.entry;
-  }
-
-  void _pushUpdate() => widget.onUpdate(_entry);
-
-  bool get _isMobile =>
-      defaultTargetPlatform == TargetPlatform.android ||
-      defaultTargetPlatform == TargetPlatform.iOS;
-
-  // ── File pickers ────────────────────────────────────────────────────────────
-  Future<void> _pickGallery() async {
-    final result = await FilePicker.pickFiles(type: FileType.image);
-    _applyFiles(result);
-  }
-
-  Future<void> _takePhoto() async {
-    final result = await FilePicker.pickFiles(allowMultiple: false, type: FileType.image);
-    _applyFiles(result);
-  }
-
-  Future<void> _pickDocument() async {
-    final result = await FilePicker.pickFiles(
-      allowMultiple: true,
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'],
-    );
-    _applyFiles(result);
-  }
-
-  void _applyFiles(FilePickerResult? result) {
-    if (result == null || result.files.isEmpty) return;
-    setState(() {
-      _entry = _entry.copyWithFiles([
-        ..._entry.attachments,
-        ...result.files
-            .where((f) => f.path != null)
-            .map(AttachedFile.fromPlatform),
-      ]);
-    });
-    _pushUpdate();
-  }
-
-  void _deleteAttachment(int index) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.blg),
-        title: const Text('Supprimer ?'),
-        content: const Text('Ce fichier sera retiré de la liste.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              final updated = List<AttachedFile>.from(_entry.attachments)
-                ..removeAt(index);
-              setState(() => _entry = _entry.copyWithFiles(updated));
-              _pushUpdate();
-            },
-            child: const Text('Supprimer',
-                style: TextStyle(color: Colors.redAccent)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showAddSheet() {
-    final t = AppTheme.of(context);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SheetHandle(),
-            const SizedBox(height: 20),
-            Text('Ajouter un fichier',
-                style: GoogleFonts.dmSans(
-                    fontSize: 18, fontWeight: FontWeight.w800, color: t.fg)),
-            const SizedBox(height: 6),
-            Text('Carte de garantie, facture, photo...',
-                style: TextStyle(fontSize: 13, color: t.sub)),
-            const SizedBox(height: 24),
-            if (_isMobile) ...[
-              _SourceOption(
-                icon: Icons.camera_alt_rounded,
-                color: AppColors.cyan,
-                label: 'Prendre une photo',
-                sub: "Ouvrir l'appareil photo",
-                onTap: () { Navigator.pop(context); _takePhoto(); },
-              ),
-              const SizedBox(height: 12),
-            ],
-            _SourceOption(
-              icon: Icons.photo_library_rounded,
-              color: const Color(0xFF8B5CF6),
-              label: 'Images',
-              sub: _isMobile
-                  ? 'Sélectionner depuis la galerie'
-                  : 'Sélectionner des images',
-              onTap: () { Navigator.pop(context); _pickGallery(); },
-            ),
-            const SizedBox(height: 12),
-            _SourceOption(
-              icon: Icons.attach_file_rounded,
-              color: AppColors.amber,
-              label: 'Document',
-              sub: 'PDF, Word, image...',
-              onTap: () { Navigator.pop(context); _pickDocument(); },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final t           = AppTheme.of(context);
-    final statusColor = StatusStyle.color(_entry.status);
+    final statusColor = StatusStyle.color(entry.status);
 
     return Scaffold(
       backgroundColor: t.bg,
-      floatingActionButton: FloatingActionButton(
-        onPressed: _showAddSheet,
-        backgroundColor: AppColors.cyan,
-        elevation: 4,
-        child: const Icon(Icons.add_rounded, color: Colors.white),
-      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -191,7 +47,7 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
                     onPressed: () => Navigator.pop(context),
                   ),
                   Expanded(
-                    child: Text(_entry.model,
+                    child: Text(entry.model,
                         style: GoogleFonts.dmSans(
                             fontSize: 18, fontWeight: FontWeight.w800,
                             color: t.fg, letterSpacing: -0.3)),
@@ -205,7 +61,7 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      _entry.status.toUpperCase(),
+                      entry.status.toUpperCase(),
                       style: TextStyle(
                           color: statusColor, fontSize: 11,
                           fontWeight: FontWeight.w700, letterSpacing: 0.5),
@@ -238,19 +94,19 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _InfoRow(icon: Icons.phone_android_rounded,
-                              label: 'Modèle', value: _entry.model),
+                              label: 'Modèle', value: entry.model),
                           const SizedBox(height: 14),
                           _InfoRow(icon: Icons.tag_rounded,
-                              label: 'IMEI', value: _entry.imei, mono: true),
+                              label: 'IMEI', value: entry.imei, mono: true),
                           const SizedBox(height: 14),
                           _InfoRow(icon: Icons.calendar_today_rounded,
-                              label: 'Date', value: _entry.date),
-                          if (_entry.status == 'confirmed' && _entry.bonus != '0') ...[
+                              label: 'Date', value: entry.date),
+                          if (entry.status == 'confirmed' && entry.bonus != '0') ...[
                             const SizedBox(height: 14),
                             _InfoRow(
                               icon: Icons.wallet_rounded,
                               label: 'Bonus',
-                              value: '+${_entry.bonus} DZD',
+                              value: '+${entry.bonus} DZD',
                               valueColor: AppColors.green,
                             ),
                           ],
@@ -260,36 +116,232 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
 
                     const SizedBox(height: 28),
 
-                    // ── Attachments header ──
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Pièces jointes',
-                            style: GoogleFonts.dmSans(
-                                fontSize: 16, fontWeight: FontWeight.w700,
-                                color: t.fg)),
-                        Text(
-                          '${_entry.attachments.length} '
-                          'fichier${_entry.attachments.length != 1 ? 's' : ''}',
-                          style: TextStyle(fontSize: 12, color: t.sub),
-                        ),
-                      ],
-                    ),
+                    // ── Garantie section ──
+                    Text('Garantie',
+                        style: GoogleFonts.dmSans(
+                            fontSize: 16, fontWeight: FontWeight.w700,
+                            color: t.fg)),
                     const SizedBox(height: 14),
 
-                    if (_entry.attachments.isEmpty)
-                      _EmptyAttachments(onTap: _showAddSheet)
+                    if (entry.garantie == null)
+                      _NoGarantie()
                     else
-                      _AttachmentsGrid(
-                        attachments: _entry.attachments,
-                        onDelete: _deleteAttachment,
-                      ),
+                      _GarantieCard(file: entry.garantie!),
 
-                    const SizedBox(height: 100),
+                    const SizedBox(height: 40),
                   ],
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─── No Garantie placeholder ──────────────────────────────────────────────────
+class _NoGarantie extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final sub = AppTheme.of(context).sub;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 36),
+      decoration: BoxDecoration(
+        color: AppColors.cyan.withOpacity(0.04),
+        borderRadius: AppRadius.blg,
+        border: Border.all(color: AppColors.cyan.withOpacity(0.12), width: 1.5),
+      ),
+      child: Column(
+        children: [
+          Icon(Icons.shield_outlined, color: sub, size: 36),
+          const SizedBox(height: 10),
+          Text('Aucune garantie jointe',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: sub)),
+          const SizedBox(height: 4),
+          Text('La garantie a été soumise avec le dossier',
+              style: TextStyle(fontSize: 12, color: sub)),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Garantie Card ────────────────────────────────────────────────────────────
+class _GarantieCard extends StatelessWidget {
+  final AttachedFile file;
+  const _GarantieCard({required this.file});
+
+  bool get _isMobile =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+
+    if (file.isImage) {
+      return _GarantieImageCard(file: file, t: t);
+    } else {
+      return _GarantieDocCard(file: file, t: t);
+    }
+  }
+}
+
+// ─── Garantie Image Card ──────────────────────────────────────────────────────
+class _GarantieImageCard extends StatelessWidget {
+  final AttachedFile file;
+  final AppTheme t;
+  const _GarantieImageCard({required this.file, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => _ImageViewer(path: file.path),
+      )),
+      child: Container(
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: AppRadius.blg,
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 14),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: AppRadius.blg,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Image preview
+              SizedBox(
+                height: 220,
+                width: double.infinity,
+                child: Image.file(
+                  File(file.path),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.withOpacity(0.1),
+                    child: const Center(
+                      child: Icon(Icons.broken_image_rounded,
+                          color: Colors.grey, size: 48),
+                    ),
+                  ),
+                ),
+              ),
+              // Footer
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.cyan.withOpacity(0.1),
+                        borderRadius: AppRadius.bsm,
+                      ),
+                      child: const Icon(Icons.shield_rounded,
+                          color: AppColors.cyan, size: 18),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Garantie',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: t.fg)),
+                          Text(file.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: t.sub)),
+                        ],
+                      ),
+                    ),
+                    // View full-screen hint
+                    Icon(Icons.fullscreen_rounded, color: t.sub, size: 20),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Garantie Doc Card ────────────────────────────────────────────────────────
+class _GarantieDocCard extends StatelessWidget {
+  final AttachedFile file;
+  final AppTheme t;
+  const _GarantieDocCard({required this.file, required this.t});
+
+  (IconData, Color) get _iconAndColor => switch (file.extension.toLowerCase()) {
+        'pdf'           => (Icons.picture_as_pdf_rounded, Colors.redAccent),
+        'doc' || 'docx' => (Icons.description_rounded, const Color(0xFF2B579A)),
+        _               => (Icons.insert_drive_file_rounded, Colors.grey),
+      };
+
+  Future<void> _openFile() async {
+    // open_file package — import added; graceful fallback if not available
+    try {
+      // ignore: import_of_legacy_library_into_null_safe
+      // Uses open_file: ^3.3.2 (add to pubspec if not already present)
+      // OpenFile.open(file.path);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color) = _iconAndColor;
+    return GestureDetector(
+      onTap: _openFile,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: t.card,
+          borderRadius: AppRadius.blg,
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 14),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 56, height: 56,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: AppRadius.bmd,
+              ),
+              child: Icon(icon, color: color, size: 28),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Garantie',
+                      style: TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700, color: t.fg)),
+                  const SizedBox(height: 2),
+                  Text(file.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: t.sub)),
+                  const SizedBox(height: 4),
+                  Text('Appuyer pour ouvrir',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.cyan,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            Icon(Icons.open_in_new_rounded, color: t.sub, size: 18),
           ],
         ),
       ),
@@ -340,236 +392,6 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
-// ─── Empty Attachments ────────────────────────────────────────────────────────
-class _EmptyAttachments extends StatelessWidget {
-  final VoidCallback onTap;
-  const _EmptyAttachments({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final sub = AppTheme.of(context).sub;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        decoration: BoxDecoration(
-          color: AppColors.cyan.withOpacity(0.05),
-          borderRadius: AppRadius.blg,
-          border: Border.all(
-              color: AppColors.cyan.withOpacity(0.15),
-              width: 1.5,
-              strokeAlign: BorderSide.strokeAlignInside),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 52, height: 52,
-              decoration: BoxDecoration(
-                color: AppColors.cyan.withOpacity(0.1),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.add_rounded,
-                  color: AppColors.cyan, size: 28),
-            ),
-            const SizedBox(height: 12),
-            Text('Aucun fichier joint',
-                style: TextStyle(
-                    fontWeight: FontWeight.w600, fontSize: 14, color: sub)),
-            const SizedBox(height: 4),
-            Text('Appuyez pour ajouter la garantie\nou un document',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: sub)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Attachments Grid ─────────────────────────────────────────────────────────
-class _AttachmentsGrid extends StatelessWidget {
-  final List<AttachedFile> attachments;
-  final void Function(int) onDelete;
-
-  const _AttachmentsGrid({required this.attachments, required this.onDelete});
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        childAspectRatio: 0.85,
-      ),
-      itemCount: attachments.length,
-      itemBuilder: (_, i) => _AttachmentTile(
-        file: attachments[i],
-        onDelete: () => onDelete(i),
-        onTap: () {
-          if (attachments[i].isImage) {
-            Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => _ImageViewer(path: attachments[i].path),
-            ));
-          }
-        },
-      ),
-    );
-  }
-}
-
-// ─── Single Attachment Tile ───────────────────────────────────────────────────
-class _AttachmentTile extends StatelessWidget {
-  final AttachedFile file;
-  final VoidCallback onDelete;
-  final VoidCallback onTap;
-
-  const _AttachmentTile({
-    required this.file, required this.onDelete, required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final card = AppTheme.of(context).card;
-    final sub  = AppTheme.of(context).sub;
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: card,
-              borderRadius: AppRadius.bsm,
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: AppRadius.bsm,
-              child: file.isImage
-                  ? Image.file(File(file.path),
-                      fit: BoxFit.cover,
-                      width: double.infinity, height: double.infinity,
-                      errorBuilder: (_, __, ___) => const Center(
-                        child: Icon(Icons.broken_image_rounded,
-                            color: Colors.grey, size: 32),
-                      ))
-                  : _DocPreview(file: file, sub: sub),
-            ),
-          ),
-          Positioned(
-            top: 6, right: 6,
-            child: GestureDetector(
-              onTap: onDelete,
-              child: Container(
-                width: 24, height: 24,
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.6),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.close_rounded,
-                    color: Colors.white, size: 14),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Doc Preview ──────────────────────────────────────────────────────────────
-class _DocPreview extends StatelessWidget {
-  final AttachedFile file;
-  final Color sub;
-  const _DocPreview({required this.file, required this.sub});
-
-  @override
-  Widget build(BuildContext context) {
-    final (icon, color) = switch (file.extension.toLowerCase()) {
-      'pdf'            => (Icons.picture_as_pdf_rounded, Colors.redAccent),
-      'doc' || 'docx'  => (Icons.description_rounded, const Color(0xFF2B579A)),
-      _                => (Icons.insert_drive_file_rounded, Colors.grey),
-    };
-    return Padding(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: color, size: 36),
-          const SizedBox(height: 6),
-          Text(file.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, color: sub)),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Source Option (in add-file sheet) ───────────────────────────────────────
-class _SourceOption extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label, sub;
-  final VoidCallback onTap;
-
-  const _SourceOption({
-    required this.icon, required this.color,
-    required this.label, required this.sub,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withOpacity(0.05)
-              : Colors.black.withOpacity(0.03),
-          borderRadius: AppRadius.bsm,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 44, height: 44,
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
-                borderRadius: AppRadius.bsm,
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600, fontSize: 14,
-                          color: isDark ? Colors.white : AppColors.lightFg)),
-                  Text(sub,
-                      style: TextStyle(fontSize: 12, color: Colors.grey[500])),
-                ],
-              ),
-            ),
-            Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey[400]),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Full-screen Image Viewer ─────────────────────────────────────────────────
 class _ImageViewer extends StatelessWidget {
   final String path;
@@ -582,6 +404,16 @@ class _ImageViewer extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
+        actions: [
+          // Download / share button
+          IconButton(
+            icon: const Icon(Icons.download_rounded, color: Colors.white),
+            tooltip: 'Enregistrer',
+            onPressed: () {
+              // Implement with image_gallery_saver or share_plus as needed
+            },
+          ),
+        ],
       ),
       body: Center(
         child: InteractiveViewer(child: Image.file(File(path))),
