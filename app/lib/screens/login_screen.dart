@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../widgets/app_widgets.dart';
+import '../services/auth_service.dart';
 import 'home_screen.dart';
 import 'signup_screen.dart';
 
@@ -16,17 +17,17 @@ class _LoginScreenState extends State<LoginScreen>
     with TickerProviderStateMixin {
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  bool _obscure = true;
-  bool _loading = false;
+  bool _obscure  = true;
+  bool _loading  = false;
   String? _error;
+
+  final _authService = AuthService();
 
   late final AnimationController _formCtrl = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 700));
-
   late final Animation<double> _formSlide =
       Tween<double>(begin: 40, end: 0).animate(
           CurvedAnimation(parent: _formCtrl, curve: Curves.easeOutCubic));
-
   late final Animation<double> _formFade =
       CurvedAnimation(parent: _formCtrl, curve: Curves.easeOut);
 
@@ -51,22 +52,38 @@ class _LoginScreenState extends State<LoginScreen>
   Future<void> _login() async {
     final s = S.of(context);
     FocusScope.of(context).unfocus();
-    if (_userCtrl.text.isEmpty || _passCtrl.text.isEmpty) {
+
+    if (_userCtrl.text.trim().isEmpty || _passCtrl.text.isEmpty) {
       setState(() => _error = s.fillAllFields);
       return;
     }
+
     setState(() { _loading = true; _error = null; });
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() => _loading = false);
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        pageBuilder: (_, a, _) => const HomeScreen(),
-        transitionsBuilder: (_, a, _, child) =>
-            FadeTransition(opacity: a, child: child),
-        transitionDuration: const Duration(milliseconds: 400),
-      ),
-    );
+
+    try {
+      await _authService.login(
+        username: _userCtrl.text.trim(),
+        password: _passCtrl.text,
+      );
+
+      if (!mounted) return;
+      setState(() => _loading = false);
+
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, a, __) => const HomeScreen(),
+          transitionsBuilder: (_, a, __, child) =>
+              FadeTransition(opacity: a, child: child),
+          transitionDuration: const Duration(milliseconds: 400),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error   = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
@@ -85,7 +102,6 @@ class _LoginScreenState extends State<LoginScreen>
       resizeToAvoidBottomInset: true,
       body: Stack(
         children: [
-          // ── Form ──
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -105,8 +121,11 @@ class _LoginScreenState extends State<LoginScreen>
 
                     // Logo
                     Align(
-                      alignment: isAr ? Alignment.centerRight : Alignment.centerLeft,
-                      child: Image.asset('assets/images/ZTE-logo.png', width: 72),
+                      alignment: isAr
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: Image.asset('assets/images/ZTE-logo.png',
+                          width: 72),
                     ),
                     const SizedBox(height: 40),
 
@@ -140,7 +159,8 @@ class _LoginScreenState extends State<LoginScreen>
                         borderRadius: AppRadius.bxl,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(isDark ? 0.4 : 0.06),
+                            color: Colors.black
+                                .withOpacity(isDark ? 0.4 : 0.06),
                             blurRadius: 40,
                             offset: const Offset(0, 16),
                           ),
@@ -149,13 +169,14 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Username
+                          // Username / email
                           FieldLabel(text: s.usernameLabel),
                           const SizedBox(height: 8),
                           AppInputField(
                             controller: _userCtrl,
                             hint: s.usernameHint,
                             prefixIcon: Icons.person_outline_rounded,
+                            keyboardType: TextInputType.emailAddress,
                           ),
                           const SizedBox(height: 18),
 
@@ -168,7 +189,8 @@ class _LoginScreenState extends State<LoginScreen>
                             prefixIcon: Icons.lock_outline_rounded,
                             obscure: _obscure,
                             suffix: GestureDetector(
-                              onTap: () => setState(() => _obscure = !_obscure),
+                              onTap: () =>
+                                  setState(() => _obscure = !_obscure),
                               child: Icon(
                                 _obscure
                                     ? Icons.visibility_outlined
@@ -179,7 +201,6 @@ class _LoginScreenState extends State<LoginScreen>
                             ),
                           ),
 
-                          // Error
                           if (_error != null) ErrorRow(text: _error!),
 
                           const SizedBox(height: 24),
@@ -195,13 +216,13 @@ class _LoginScreenState extends State<LoginScreen>
 
                     const SizedBox(height: 28),
 
-                    // ── Sign-up link ──
+                    // Sign-up link
                     Center(
                       child: GestureDetector(
                         onTap: () => Navigator.of(context).push(
                           PageRouteBuilder(
-                            pageBuilder: (_, a, _) => const SignupScreen(),
-                            transitionsBuilder: (_, a, _, child) =>
+                            pageBuilder: (_, a, __) => const SignupScreen(),
+                            transitionsBuilder: (_, a, __, child) =>
                                 FadeTransition(opacity: a, child: child),
                             transitionDuration:
                                 const Duration(milliseconds: 350),
@@ -215,9 +236,8 @@ class _LoginScreenState extends State<LoginScreen>
                               TextSpan(
                                 text: "S'inscrire",
                                 style: TextStyle(
-                                  color: cyan,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                    color: cyan,
+                                    fontWeight: FontWeight.w600),
                               ),
                             ],
                           ),
