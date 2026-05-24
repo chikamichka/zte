@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../widgets/app_widgets.dart';
+import '../widgets/credit_card_widget.dart';
 
 // ─── Operator model ───────────────────────────────────────────────────────────
 class _Operator {
@@ -46,7 +47,7 @@ const _operators = [
   ),
   _Operator(
     id: 'idoom_adsl', name: 'Idoom ADSL', taglineKey: 'adsl',
-    primary: Color(0xFF6B21A8), secondary: Color(0xFF9333EA),
+    primary: Color(0xFF9B3FE8), secondary: Color(0xFFBD7BFF),
     logoAsset: 'assets/logos/Idoom_adsl.png', logoIsSvg: false,
     services: ['adsl'],
   ),
@@ -128,7 +129,7 @@ class _RedeemScreenState extends State<RedeemScreen> {
                   style: TextStyle(fontSize: 13, color: t.sub)),
 
               const SizedBox(height: 20),
-              _CreditBalanceCard(credit: _credit, isDark: t.isDark),
+              CreditCard(credit: _credit, isDark: t.isDark),
               const SizedBox(height: 28),
 
               Text(s.redeemSubtitle,
@@ -176,65 +177,6 @@ class _RedeemScreenState extends State<RedeemScreen> {
   }
 }
 
-// ─── Credit Balance Card ──────────────────────────────────────────────────────
-class _CreditBalanceCard extends StatelessWidget {
-  final double credit;
-  final bool isDark;
-  const _CreditBalanceCard({required this.credit, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.cyan, AppColors.cyanDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: AppRadius.bxl,
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.cyan.withOpacity(isDark ? 0.2 : 0.3),
-            blurRadius: 24, offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(s.availableCredit,
-              style: const TextStyle(
-                  color: Colors.white70, fontSize: 12, letterSpacing: 0.3)),
-          const SizedBox(height: 10),
-          Text.rich(TextSpan(children: [
-            TextSpan(
-              text: credit.toStringAsFixed(0).replaceAllMapped(
-                RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
-                (m) => '${m[1]} ',
-              ),
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 38,
-                  fontWeight: FontWeight.w800, letterSpacing: -1.5, height: 1),
-            ),
-            const TextSpan(
-              text: '  DZD',
-              style: TextStyle(
-                  color: Colors.white60, fontSize: 16, fontWeight: FontWeight.w500),
-            ),
-          ])),
-          const SizedBox(height: 16),
-          Text(s.willDeduct,
-              style: TextStyle(
-                  color: Colors.white.withOpacity(0.7), fontSize: 12)),
-        ],
-      ),
-    );
-  }
-}
-
 // ─── Operator Card ────────────────────────────────────────────────────────────
 class _OperatorCard extends StatelessWidget {
   final _Operator operator;
@@ -244,62 +186,105 @@ class _OperatorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t  = AppTheme.of(context);
     final op = operator;
 
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(bottom: 12),
+        height: 80,
         decoration: BoxDecoration(
-          color: t.card,
+          gradient: LinearGradient(
+            colors: [op.primary, op.secondary],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
           borderRadius: AppRadius.bmd,
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10),
+            BoxShadow(
+              color: op.primary.withOpacity(0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
           ],
         ),
-        child: Row(
+        child: Stack(
           children: [
-            Container(
-              width: 52, height: 52,
-              decoration: BoxDecoration(
-                color: op.primary.withOpacity(0.1),
-                borderRadius: AppRadius.bsm,
-              ),
-              child: ClipRRect(
-                borderRadius: AppRadius.bsm,
-                child: Image.asset(op.logoAsset, fit: BoxFit.contain),
+            // Decorative circle — right edge
+            Positioned(
+              right: -20, top: -20,
+              child: Container(
+                width: 100, height: 100,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.07),
+                ),
               ),
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Positioned(
+              right: 50, bottom: -30,
+              child: Container(
+                width: 70, height: 70,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(0.05),
+                ),
+              ),
+            ),
+
+            // Content row
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
                 children: [
-                  Text(op.name,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15, color: t.fg)),
-                  const SizedBox(height: 3),
-                  Text(op.taglineKey,
-                      style: TextStyle(fontSize: 12, color: t.sub)),
+                  // Logo box
+                  Container(
+                    width: 48, height: 48,
+                    decoration: BoxDecoration(
+                      borderRadius: AppRadius.bsm,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.bsm,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Image.asset(op.logoAsset, fit: BoxFit.contain),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+
+                  // Name + tagline
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(op.name,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 3),
+                        Text(op.taglineKey,
+                            style: TextStyle(
+                                color: Colors.white.withOpacity(0.7),
+                                fontSize: 12)),
+                      ],
+                    ),
+                  ),
+
+                  // Arrow
+                  Container(
+                    width: 32, height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.18),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.arrow_forward_ios_rounded,
+                        color: Colors.white, size: 14),
+                  ),
                 ],
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                    colors: [op.primary, op.secondary],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text('Recharger',
-                  style: TextStyle(
-                      color: Colors.white, fontSize: 12,
-                      fontWeight: FontWeight.w600)),
             ),
           ],
         ),
