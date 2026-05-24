@@ -93,7 +93,7 @@ class SharedCreditCard extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (topTrailing != null) topTrailing!,
+                  ?topTrailing,
                 ],
               ),
               const SizedBox(height: 10),
@@ -128,7 +128,7 @@ class SharedCreditCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (bottomLeading != null) Expanded(child: bottomLeading!),
-                    if (bottomTrailing != null) bottomTrailing!,
+                    ?bottomTrailing,
                   ],
                 ),
               ],

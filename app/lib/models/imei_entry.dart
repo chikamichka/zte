@@ -1,5 +1,6 @@
 /// Data models for IMEI entries and their attached files.
 /// Extracted so every screen can import them without pulling in UI code.
+library;
 
 // ─── AttachedFile ─────────────────────────────────────────────────────────────
 class AttachedFile {

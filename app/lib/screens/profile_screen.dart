@@ -126,8 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               GestureDetector(
                 onTap: () => Navigator.of(context).pushAndRemoveUntil(
                   PageRouteBuilder(
-                    pageBuilder: (_, a, __) => const LoginScreen(),
-                    transitionsBuilder: (_, a, __, child) =>
+                    pageBuilder: (_, a, _) => const LoginScreen(),
+                    transitionsBuilder: (_, a, _, child) =>
                         FadeTransition(opacity: a, child: child),
                     transitionDuration: const Duration(milliseconds: 400),
                   ),

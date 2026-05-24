@@ -61,8 +61,8 @@ class _LoginScreenState extends State<LoginScreen>
     setState(() => _loading = false);
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, a, __) => const HomeScreen(),
-        transitionsBuilder: (_, a, __, child) =>
+        pageBuilder: (_, a, _) => const HomeScreen(),
+        transitionsBuilder: (_, a, _, child) =>
             FadeTransition(opacity: a, child: child),
         transitionDuration: const Duration(milliseconds: 400),
       ),
@@ -200,8 +200,8 @@ class _LoginScreenState extends State<LoginScreen>
                       child: GestureDetector(
                         onTap: () => Navigator.of(context).push(
                           PageRouteBuilder(
-                            pageBuilder: (_, a, __) => const SignupScreen(),
-                            transitionsBuilder: (_, a, __, child) =>
+                            pageBuilder: (_, a, _) => const SignupScreen(),
+                            transitionsBuilder: (_, a, _, child) =>
                                 FadeTransition(opacity: a, child: child),
                             transitionDuration:
                                 const Duration(milliseconds: 350),

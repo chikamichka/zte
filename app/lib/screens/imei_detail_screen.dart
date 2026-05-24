@@ -221,7 +221,7 @@ class _GarantieImageCard extends StatelessWidget {
                 child: Image.file(
                   File(file.path),
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     color: Colors.grey.withOpacity(0.1),
                     child: const Center(
                       child: Icon(Icons.broken_image_rounded,

@@ -13,7 +13,7 @@ class ZTEApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: languageNotifier,
-      builder: (_, lang, __) {
+      builder: (_, lang, _) {
         return MaterialApp(
           title: 'ZTE Vendeur',
           debugShowCheckedModeBanner: false,

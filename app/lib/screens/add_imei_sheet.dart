@@ -319,7 +319,7 @@ class _GarantiePreview extends StatelessWidget {
             SizedBox(
               height: 180, width: double.infinity,
               child: Image.file(File(file.path), fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Container(
+                  errorBuilder: (_, _, _) => Container(
                     height: 180, color: Colors.grey.withOpacity(0.1),
                     child: const Center(child: Icon(Icons.broken_image_rounded,
                         color: Colors.grey, size: 40)),

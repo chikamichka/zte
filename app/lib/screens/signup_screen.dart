@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
 import '../widgets/app_widgets.dart';
 
 class SignupScreen extends StatefulWidget {
