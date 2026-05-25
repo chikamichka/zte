@@ -43,8 +43,13 @@ class AuthResult {
 class AuthService {
   // Change this to your machine's LAN IP when testing on a physical device.
   // Use 10.0.2.2 for Android emulator, or localhost for web/iOS simulator.
+  
   static const String _baseUrl = 'http://10.0.2.2:8000/api';
   static const String _tokenKey = 'pdv_token';
+
+  // static const String _baseUrl = 'http://10.0.2.2:8000/api';
+  // static const String _tokenKey = 'pdv_token';
+
   static const String _userKey  = 'pdv_user';
 
   // ── Register ─────────────────────────────────────────────────────────────
