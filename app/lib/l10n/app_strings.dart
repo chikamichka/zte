@@ -110,7 +110,7 @@ class S {
   String get mobile4g => isAr ? 'الجوال 4G / ما بعد الدفع' : 'Mobile 4G / Postpayé';
   String get serviceType => isAr ? 'نوع الخدمة' : 'Type de service';
 
-  // ── Profile ───────────────────────────────────────────────────────────────
+// ── Profile ───────────────────────────────────────────────────────────────
   String get sellerName => isAr ? 'اسم البائع' : 'Nom du vendeur';
   String get phonesSold => isAr ? 'هواتف مبيعة' : 'Téléphones vendus';
   String get creditDzd => isAr ? 'رصيد بالدينار' : 'Crédit DZD';
@@ -125,6 +125,10 @@ class S {
   String get language => isAr ? 'اللغة / Langue' : 'Langue / اللغة';
   String get french => 'Français';
   String get arabic => 'العربية';
+
+  // ── Added for dynamic profile (real user data) ────────────────────────────
+  String get wilayaLabel => isAr ? 'الولاية' : 'Wilaya';
+  String get notSpecified => isAr ? 'غير محدد' : 'Non renseigné';
 
   // ── Mock / shared data labels ─────────────────────────────────────────────
   String get sellerDisplayName => isAr ? 'اسم البائع' : 'Nom du vendeur';

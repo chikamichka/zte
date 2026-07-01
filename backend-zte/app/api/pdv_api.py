@@ -27,16 +27,18 @@ async def login_pdv(form_data: OAuth2PasswordRequestForm = Depends(),
 
 @router.post("/scan", response_model=dict)
 async def scan_imei(
-    imei:    str = Body(...),
-    photo:   str = Body(..., description="Photo garantie en base64"),
+    imei:           str = Body(...),
+    photo:          str = Body(..., description="Photo/document garantie en base64"),
+    photo_filename: str | None = Body(None, description="Nom original du fichier (ex: garantie.pdf)"),
     current: dict = Depends(get_current_pdv),
     service: PDVAuthService = Depends()
 ):
-    """Scanner un IMEI et uploader la photo de garantie."""
-    return service.odoo_client.verify_and_claim_imei(
+    """Scanner un IMEI et uploader la garantie (photo ou document)."""
+    return service.scan_imei(
         imei=imei,
         pdv_user_id=current["id"],
-        warranty_photo_b64=photo
+        warranty_photo_b64=photo,
+        warranty_filename=photo_filename,
     )
 
 
@@ -50,4 +52,3 @@ async def mes_imeis(
         pdv_user_id=current["id"],
         statut=statut
     )
-

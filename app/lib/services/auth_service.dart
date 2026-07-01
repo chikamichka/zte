@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ── Model ──────────────────────────────────────────────────────────────────────
+// ── Models ─────────────────────────────────────────────────────────────────────
 
 class PDVUser {
   final int id;
@@ -38,13 +38,20 @@ class AuthResult {
   const AuthResult({required this.accessToken, required this.user});
 }
 
+class PDVImeiStats {
+  final int count;
+  final double totalBonus;
+
+  const PDVImeiStats({required this.count, required this.totalBonus});
+}
+
 // ── Service ───────────────────────────────────────────────────────────────────
 
 class AuthService {
   // Change this to your machine's LAN IP when testing on a physical device.
   // Use 10.0.2.2 for Android emulator, or localhost for web/iOS simulator.
-  
-  static const String _baseUrl = 'http://10.0.2.2:8000/api';
+
+  static const String _baseUrl = 'http://localhost:8000/api';
   static const String _tokenKey = 'pdv_token';
 
   // static const String _baseUrl = 'http://10.0.2.2:8000/api';
@@ -135,6 +142,86 @@ class AuthService {
 
     final detail = json['detail'] ?? 'Identifiants invalides.';
     throw Exception(detail);
+  }
+
+  // ── Scan IMEI ────────────────────────────────────────────────────────────
+
+  /// Submits a scanned IMEI + warranty photo (base64) to the backend.
+  /// Returns the raw JSON map from `/pdv/scan` on success, throws on failure
+  /// (e.g. invalid IMEI, already claimed by another PDV).
+Future<Map<String, dynamic>> scanImei({
+    required String imei,
+    required String warrantyPhotoBase64,
+    String? warrantyFilename,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/pdv/scan');
+    final headers = await authHeaders;
+
+    final response = await http
+        .post(
+          uri,
+          headers: headers,
+          body: jsonEncode({
+            'imei': imei,
+            'photo': warrantyPhotoBase64,
+            if (warrantyFilename != null) 'photo_filename': warrantyFilename,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode == 200) {
+      return json;
+    }
+
+    final detail = json['detail'] ?? "Erreur lors du scan de l'IMEI.";
+    throw Exception(detail);
+  }
+
+  // ── IMEI list ────────────────────────────────────────────────────────────
+
+  /// Fetches the PDV's scanned IMEIs as raw JSON maps.
+  /// [statut] can be 'pending', 'claimed', or null/'all' for everything.
+  Future<List<Map<String, dynamic>>> getImeis({String? statut}) async {
+    final query = (statut == null || statut == 'all') ? '' : '?statut=$statut';
+    final uri = Uri.parse('$_baseUrl/pdv/imeis$query');
+    final headers = await authHeaders;
+
+    final response = await http
+        .get(uri, headers: headers)
+        .timeout(const Duration(seconds: 15));
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(json['detail'] ?? 'Impossible de charger les IMEIs.');
+    }
+
+    return List<Map<String, dynamic>>.from(json['imeis'] as List);
+  }
+
+  // ── IMEI stats (for profile page) ───────────────────────────────────────────
+
+  /// Fetches all IMEIs scanned by the logged-in PDV and returns aggregate
+  /// stats (count + total bonus) as reported by the backend.
+  Future<PDVImeiStats> getImeiStats() async {
+    final uri = Uri.parse('$_baseUrl/pdv/imeis?statut=all');
+    final headers = await authHeaders;
+
+    final response = await http
+        .get(uri, headers: headers)
+        .timeout(const Duration(seconds: 15));
+
+    if (response.statusCode != 200) {
+      throw Exception('Impossible de charger les statistiques.');
+    }
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    return PDVImeiStats(
+      count: json['count'] as int? ?? 0,
+      totalBonus: (json['total_bonus'] as num?)?.toDouble() ?? 0.0,
+    );
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────

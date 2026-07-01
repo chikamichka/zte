@@ -279,7 +279,9 @@ class OdooClient:
     # SCAN IMEI
     # ─────────────────────────────────────────────
     def verify_and_claim_imei(self, imei: str, pdv_user_id: int,
-                               warranty_photo_b64: str) -> dict:
+                               warranty_photo_b64: str,
+                               warranty_filename: str | None = None) -> dict:
+
         """
         Scan IMEI par un PDV :
         - Cherche par IMEI1 OU IMEI2 (même téléphone, même enregistrement)
@@ -351,11 +353,15 @@ class OdooClient:
             settings.IMEI_DATE_SCAN_FIELD: now_str,
             "status":                      "scanne_pdv",
         }
+        if warranty_filename:
+            write_vals[settings.IMEI_WARRANTY_FILENAME_FIELD] = warranty_filename
+
         self._call(settings.IMEI_MODEL, "write", [[imei_id], write_vals])
 
         logger.info(
             f"IMEI scanné : id={imei_id} imei1={imei1} imei2={imei2} "
-            f"pdv_user={pdv_user_id} activé={is_activated} bonus={bonus_amount} DA"
+            f"pdv_user={pdv_user_id} activé={is_activated} bonus={bonus_amount} DA "
+            f"garantie={warranty_filename or 'sans nom'}"
         )
 
         return {

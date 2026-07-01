@@ -18,7 +18,8 @@ class PDVAuthService:
                 email=reg_data.email,
                 password=reg_data.password,
                 phone=reg_data.phone,
-                address=reg_data.address
+                address=reg_data.address,
+                wilaya=reg_data.wilaya,
             )
             return PDVRegisterResponse(
                 success=True,
@@ -63,7 +64,7 @@ class PDVAuthService:
             "partner_id": user_info["partner_id"],
             "type": user_info["type"]
         }
-        
+
         access_token = create_access_token(data=token_data)
 
         return PDVLoginResponse(
@@ -82,6 +83,30 @@ class PDVAuthService:
             success=True,
             message="Utilisateur mis à niveau avec succès. Le groupe PDV lui a été attribué."
         )
+
+    def scan_imei(self, imei: str, pdv_user_id: int,
+                  warranty_photo_b64: str,
+                  warranty_filename: str | None = None) -> dict:
+        try:
+            return self.odoo_client.verify_and_claim_imei(
+                imei=imei,
+                pdv_user_id=pdv_user_id,
+                warranty_photo_b64=warranty_photo_b64,
+                warranty_filename=warranty_filename,
+            )
+        except ValueError as e:
+            # Expected, user-facing errors: invalid IMEI, already claimed
+            # by this or another PDV, etc.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erreur serveur lors du scan : {str(e)}"
+            )
+
     def get_imei_list(self, pdv_user_id: int,
                       statut: str = None) -> dict:
         try:

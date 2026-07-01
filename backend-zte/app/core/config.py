@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     IMEI2_FIELD: str = "imei2"
     IMEI_PDV_FIELD: str = "pdv_id"
     IMEI_WARRANTY_FIELD: str = "image_garentie"
+    IMEI_WARRANTY_FILENAME_FIELD: str = "image_garentie_filename"
     IMEI_ACTIVATED_FIELD: str = "is_active"
     IMEI_DATE_SCAN_FIELD: str = "date_scan"
     IMEI_BONUS_STATUS_FIELD: str = "status"

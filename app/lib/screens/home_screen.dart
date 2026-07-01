@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
+import '../services/auth_service.dart';
 import '../widgets/credit_card_widget.dart';
 import '../widgets/imei_tile.dart';
 import 'add_imei_sheet.dart';
@@ -19,13 +20,39 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
-  final List<ImeiEntry> _imeis = List.from(mockImeis);
+  final _authService = AuthService();
+
+  List<ImeiEntry> _imeis = [];
+  bool _loading = true;
+  String? _error;
+
+  Future<void> _loadImeis() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final raw = await _authService.getImeis();
+      final entries = raw.map(ImeiEntry.fromJson).toList();
+      if (!mounted) return;
+      setState(() { _imeis = entries; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   void _addImei(ImeiEntry entry) => setState(() => _imeis.insert(0, entry));
 
   List<Widget> get _screens => [
-        _HomeTab(imeis: _imeis),
-        _ImeisTab(imeis: _imeis, onAdd: _addImei),
+        _HomeTab(imeis: _imeis, loading: _loading),
+        _ImeisTab(
+          imeis: _imeis,
+          onAdd: _addImei,
+          loading: _loading,
+          error: _error,
+          onRefresh: _loadImeis,
+        ),
         const RedeemScreen(),
         const ProfileScreen(),
       ];
@@ -34,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     languageNotifier.addListener(_rebuild);
+    _loadImeis();
   }
 
   void _rebuild() => setState(() {});
@@ -180,7 +208,8 @@ class _NavItem extends StatelessWidget {
 // ─── Home Tab ─────────────────────────────────────────────────────────────────
 class _HomeTab extends StatefulWidget {
   final List<ImeiEntry> imeis;
-  const _HomeTab({required this.imeis});
+  final bool loading;
+  const _HomeTab({required this.imeis, required this.loading});
   @override
   State<_HomeTab> createState() => _HomeTabState();
 }
@@ -200,10 +229,21 @@ class _HomeTabState extends State<_HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    final s         = S.of(context);
-    final t         = AppTheme.of(context);
+    final s = S.of(context);
+    final t = AppTheme.of(context);
+
+    if (widget.loading && widget.imeis.isEmpty) {
+      return Scaffold(
+        backgroundColor: t.bg,
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
     final confirmed = widget.imeis.where((e) => e.status == 'confirmed').length;
     final pending   = widget.imeis.where((e) => e.status == 'pending').length;
+    final totalCredit = widget.imeis
+        .where((e) => e.status == 'confirmed')
+        .fold<double>(0, (sum, e) => sum + (double.tryParse(e.bonus) ?? 0));
 
     return Scaffold(
       backgroundColor: t.bg,
@@ -216,7 +256,7 @@ class _HomeTabState extends State<_HomeTab> {
             children: [
               _HomeHeader(t: t, s: s),
               const SizedBox(height: 22),
-              CreditCard(credit: 12500, isDark: t.isDark),
+              CreditCard(credit: totalCredit, isDark: t.isDark),
               const SizedBox(height: 18),
               _StatsRow(
                 confirmed: confirmed,
@@ -228,11 +268,34 @@ class _HomeTabState extends State<_HomeTab> {
               const SizedBox(height: 26),
               _SectionHeader(title: s.recentActivity, trailing: s.seeAll),
               const SizedBox(height: 12),
-              ...widget.imeis.take(3).map((e) => ImeiTile(data: e)),
+              if (widget.imeis.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(s.noImeis,
+                      style: TextStyle(color: t.sub, fontSize: 13)),
+                )
+              else
+                ...widget.imeis.take(3).map((e) => ImeiTile(data: e)),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+// ─── Home Header ──────────────────────────────────────────────────────────────
+class _HomeHeader extends StatelessWidget {
+  final AppTheme t;
+  final S s;
+  const _HomeHeader({required this.t, required this.s});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+      ],
     );
   }
 }
@@ -259,22 +322,6 @@ class _SectionHeader extends StatelessWidget {
                 fontSize: 12,
                 color: AppColors.cyan,
                 fontWeight: FontWeight.w500)),
-      ],
-    );
-  }
-}
-
-// ─── Home Header ──────────────────────────────────────────────────────────────
-class _HomeHeader extends StatelessWidget {
-  final AppTheme t;
-  final S s;
-  const _HomeHeader({required this.t, required this.s});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
       ],
     );
   }
@@ -382,7 +429,18 @@ class _StatCard extends StatelessWidget {
 class _ImeisTab extends StatefulWidget {
   final List<ImeiEntry> imeis;
   final void Function(ImeiEntry) onAdd;
-  const _ImeisTab({required this.imeis, required this.onAdd});
+  final bool loading;
+  final String? error;
+  final Future<void> Function() onRefresh;
+
+  const _ImeisTab({
+    required this.imeis,
+    required this.onAdd,
+    required this.loading,
+    required this.error,
+    required this.onRefresh,
+  });
+
   @override
   State<_ImeisTab> createState() => _ImeisTabState();
 }
@@ -437,7 +495,6 @@ class _ImeisTabState extends State<_ImeisTab> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Header ─────────────────────────────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Text(s.myImeis,
@@ -449,7 +506,6 @@ class _ImeisTabState extends State<_ImeisTab> {
             ),
             const SizedBox(height: 14),
 
-            // ── Search ─────────────────────────────────────────────────────
             _ImeiSearchBar(
               controller: _searchCtrl,
               query: _query,
@@ -462,7 +518,6 @@ class _ImeisTabState extends State<_ImeisTab> {
             ),
             const SizedBox(height: 10),
 
-            // ── Filter chips ───────────────────────────────────────────────
             _FilterChips(
               filter: _filter,
               onSelect: (f) => setState(() => _filter = f),
@@ -472,13 +527,25 @@ class _ImeisTabState extends State<_ImeisTab> {
             const SizedBox(height: 10),
 
             Expanded(
-              child: _ImeiList(
-                filtered: _filtered,
-                imeis: widget.imeis,
-                onUpdate: setState,
-                t: t,
-                s: s,
-              ),
+              child: widget.loading && widget.imeis.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : (widget.error != null && widget.imeis.isEmpty)
+                      ? _ErrorState(
+                          message: widget.error!,
+                          onRetry: widget.onRefresh,
+                          t: t,
+                        )
+                      : RefreshIndicator(
+                          onRefresh: widget.onRefresh,
+                          color: AppColors.cyan,
+                          child: _ImeiList(
+                            filtered: _filtered,
+                            imeis: widget.imeis,
+                            onUpdate: setState,
+                            t: t,
+                            s: s,
+                          ),
+                        ),
             ),
           ],
         ),
@@ -492,6 +559,40 @@ class _ImeisTabState extends State<_ImeisTab> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AddImeiSheet(onAdd: widget.onAdd),
+    );
+  }
+}
+
+// ─── Error State (used when the initial fetch fails) ──────────────────────────
+class _ErrorState extends StatelessWidget {
+  final String message;
+  final Future<void> Function() onRetry;
+  final AppTheme t;
+  const _ErrorState({required this.message, required this.onRetry, required this.t});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 30),
+          child: Column(
+            children: [
+              Icon(Icons.wifi_off_rounded, size: 40, color: t.sub),
+              const SizedBox(height: 14),
+              Text(message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: t.sub, fontSize: 13)),
+              const SizedBox(height: 16),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: const Text('Réessayer'),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -637,35 +738,44 @@ class _ImeiList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (filtered.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64, height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.cyanGlow,
-                borderRadius: AppRadius.bmd,
-              ),
-              child: const Icon(Icons.phone_android_outlined,
-                  size: 28, color: AppColors.cyan),
+      // Still scrollable so RefreshIndicator's pull-to-refresh works.
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64, height: 64,
+                  decoration: BoxDecoration(
+                    color: AppColors.cyanGlow,
+                    borderRadius: AppRadius.bmd,
+                  ),
+                  child: const Icon(Icons.phone_android_outlined,
+                      size: 28, color: AppColors.cyan),
+                ),
+                const SizedBox(height: 14),
+                Text(s.noImeis,
+                    style: TextStyle(
+                        color: t.fg,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500)),
+                const SizedBox(height: 4),
+                Text('Try a different search or filter',
+                    style: TextStyle(color: t.sub, fontSize: 13)),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(s.noImeis,
-                style: TextStyle(
-                    color: t.fg,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500)),
-            const SizedBox(height: 4),
-            Text('Try a different search or filter',
-                style: TextStyle(color: t.sub, fontSize: 13)),
-          ],
-        ),
+          ),
+        ],
       );
     }
 
     return ListView.builder(
-      physics: const BouncingScrollPhysics(),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       itemCount: filtered.length,
       itemBuilder: (_, i) => ImeiTile(

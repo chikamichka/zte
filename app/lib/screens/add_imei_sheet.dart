@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_widgets.dart';
 import 'scan_screen.dart';
 
@@ -36,9 +38,14 @@ class AddImeiSheet extends StatefulWidget {
 
 class _AddImeiSheetState extends State<AddImeiSheet> {
   final _imeiCtrl = TextEditingController();
+  final _authService = AuthService();
+
   String? _error;
   int _step = 0;
   AttachedFile? _garantie;
+
+  bool _loading = false;
+  String? _submitError;
 
   bool get _isMobile =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -75,33 +82,52 @@ class _AddImeiSheetState extends State<AddImeiSheet> {
     if (result == null || result.files.isEmpty) return;
     final f = result.files.first;
     if (f.path == null) return;
-    setState(() => _garantie = AttachedFile.fromPlatform(f));
+    setState(() { _garantie = AttachedFile.fromPlatform(f); _submitError = null; });
   }
 
-  // ── Submit ─────────────────────────────────────────────────────────────────
-  void _submit() {
-    final s   = S.of(context);
-    final v   = _imeiCtrl.text.trim();
-    final now = DateTime.now();
-    final dateStr = '${now.day} ${_monthFr(now.month)} ${now.year}';
-    widget.onAdd(ImeiEntry(
-      imei: v, model: 'ZTE Device',
-      status: 'pending', date: dateStr, bonus: '0',
-      garantie: _garantie,
-    ));
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('${s.imeiSuccess} ($v)'),
-      backgroundColor: AppColors.green,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: AppRadius.bsm),
-    ));
-  }
+  // ── Submit (real backend call) ───────────────────────────────────────────────
+  Future<void> _submit() async {
+    final garantie = _garantie;
+    final v = _imeiCtrl.text.trim();
+    if (garantie == null || _loading) return;
 
-  String _monthFr(int m) => const [
-        '', 'jan', 'fév', 'mar', 'avr', 'mai', 'juin',
-        'juil', 'août', 'sep', 'oct', 'nov', 'déc'
-      ][m];
+    setState(() { _loading = true; _submitError = null; });
+
+    try {
+      final bytes = await File(garantie.path).readAsBytes();
+      final photoB64 = base64Encode(bytes);
+
+      final result = await _authService.scanImei(
+        imei: v,
+        warrantyPhotoBase64: photoB64,
+        warrantyFilename: garantie.name,   
+      );
+
+      if (!mounted) return;
+
+      // Build the entry from the real Odoo response, but keep the locally
+      // picked file attached so the detail screen can preview it right away
+      // (the backend doesn't echo the photo back in the scan response).
+      final entry = ImeiEntry.fromJson(result).copyWith(garantie: garantie);
+
+      widget.onAdd(entry);
+      Navigator.pop(context);
+
+      final s = S.of(context);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${s.imeiSuccess} ($v)'),
+        backgroundColor: AppColors.green,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.bsm),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _submitError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
 
   // ── Build ──────────────────────────────────────────────────────────────────
   @override
@@ -141,11 +167,13 @@ class _AddImeiSheetState extends State<AddImeiSheet> {
                   key: const ValueKey(1),
                   garantie: _garantie,
                   isMobile: _isMobile,
-                  onCamera:  _pickCamera,
-                  onGallery: _pickGallery,
-                  onFile:    _pickFile,
-                  onBack: () => setState(() { _step = 0; _garantie = null; }),
-                  onSubmit: _garantie != null ? _submit : null,
+                  loading: _loading,
+                  error: _submitError,
+                  onCamera:  _loading ? () {} : _pickCamera,
+                  onGallery: _loading ? () {} : _pickGallery,
+                  onFile:    _loading ? () {} : _pickFile,
+                  onBack: _loading ? () {} : () => setState(() { _step = 0; _garantie = null; }),
+                  onSubmit: (_garantie != null && !_loading) ? _submit : null,
                   t: t,
                 ),
         ),
@@ -215,6 +243,8 @@ class _StepImei extends StatelessWidget {
 class _StepGarantie extends StatelessWidget {
   final AttachedFile? garantie;
   final bool isMobile;
+  final bool loading;
+  final String? error;
   final VoidCallback onCamera;
   final VoidCallback onGallery;
   final VoidCallback onFile;
@@ -225,6 +255,7 @@ class _StepGarantie extends StatelessWidget {
   const _StepGarantie({
     super.key,
     required this.garantie,  required this.isMobile,
+    required this.loading,   required this.error,
     required this.onCamera,  required this.onGallery, required this.onFile,
     required this.onBack,    required this.onSubmit,  required this.t,
   });
@@ -295,8 +326,16 @@ class _StepGarantie extends StatelessWidget {
                 label: 'Changer', onTap: onFile)),
             ],
           ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            ErrorRow(text: error!),
+          ],
           const SizedBox(height: 14),
-          PrimaryButton(label: 'Soumettre', onTap: onSubmit!),
+          PrimaryButton(
+            label: 'Soumettre',
+            onTap: onSubmit,
+            loading: loading,
+          ),
         ],
       ],
     );

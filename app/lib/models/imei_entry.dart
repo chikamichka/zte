@@ -51,6 +51,48 @@ class ImeiEntry {
     this.garantie,
   });
 
+  /// Builds an entry from a backend JSON object — works for both the
+  /// single-object response of POST /pdv/scan and each item in the
+  /// GET /pdv/imeis list, since both share the same field names
+  /// (imei, product_name, bonus_amount, activated, date_scan).
+  ///
+  /// NOTE: `status` is derived from `activated` rather than trusting the
+  /// raw backend `status` field, since /pdv/scan and /pdv/imeis currently
+  /// source it from two different Odoo fields that may not agree with the
+  /// confirmed/pending/rejected values this app expects. Revisit once
+  /// IMEI_BONUS_STATUS_FIELD's possible values are confirmed.
+  factory ImeiEntry.fromJson(Map<String, dynamic> j) {
+    final activated = j['activated'] == true;
+    final bonus = (j['bonus_amount'] as num?)?.toDouble() ?? 0.0;
+    final productName = (j['product_name'] as String?)?.trim();
+
+    return ImeiEntry(
+      imei:   j['imei'] as String? ?? '',
+      model:  (productName != null && productName.isNotEmpty)
+          ? productName
+          : 'ZTE Device',
+      status: activated ? 'confirmed' : 'pending',
+      date:   _formatOdooDate(j['date_scan'] as String?),
+      bonus:  bonus == bonus.roundToDouble()
+          ? bonus.toInt().toString()
+          : bonus.toString(),
+    );
+  }
+
+  static String _formatOdooDate(String? raw) {
+    if (raw == null || raw.isEmpty) return '';
+    try {
+      final d = DateTime.parse(raw);
+      const months = [
+        '', 'jan', 'fév', 'mar', 'avr', 'mai', 'juin',
+        'juil', 'août', 'sep', 'oct', 'nov', 'déc',
+      ];
+      return '${d.day} ${months[d.month]} ${d.year}';
+    } catch (_) {
+      return raw;
+    }
+  }
+
   ImeiEntry copyWithFiles(List<AttachedFile> files) => ImeiEntry(
         imei: imei, model: model, status: status,
         date: date, bonus: bonus,
@@ -78,7 +120,8 @@ class ImeiEntry {
       );
 }
 
-// ─── Mock seed data ────────────────────────────────────────────────────────────
+// ─── Mock seed data (kept for reference / offline testing, no longer used
+// by HomeScreen — see home_screen.dart which now fetches live data) ──────────
 final mockImeis = <ImeiEntry>[
   ImeiEntry(imei: '354678901234561', model: 'ZTE Blade V50',  status: 'confirmed', date: '17 mai 2026', bonus: '500'),
   ImeiEntry(imei: '354678901234562', model: 'ZTE Axon 60',    status: 'pending',   date: '17 mai 2026', bonus: '750'),
