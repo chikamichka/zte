@@ -79,6 +79,17 @@ class OdooClient:
         response.raise_for_status()
         result = response.json()
         if "error" in result:
+            # Log the FULL Odoo traceback server-side (uvicorn console),
+            # not just the truncated message that reaches the client.
+            error_data = result["error"].get("data", {})
+            full_debug = error_data.get("debug", "")
+            logger.error(
+                f"Odoo error on {model}.{method}:\n"
+                f"message={result['error'].get('message')}\n"
+                f"name={error_data.get('name')}\n"
+                f"--- FULL TRACEBACK ---\n{full_debug}\n"
+                f"--- END TRACEBACK ---"
+            )
             raise Exception(result["error"])
         return result.get("result")
 
@@ -108,7 +119,7 @@ class OdooClient:
             return None
 
         module, name = xml_id.split(".", 1)
-        logger.info(f"Recherche groupe — module: '{module}', name: '{name}'")  # ← log
+        logger.info(f"Recherche groupe — module: '{module}', name: '{name}'")
 
         try:
             records = self._call(
@@ -116,13 +127,36 @@ class OdooClient:
                 [[["module", "=", module], ["name", "=", name], ["model", "=", "res.groups"]]],
                 {"fields": ["res_id"], "limit": 1}
             )
-            logger.info(f"Résultat ir.model.data : {records}")  # ← log
+            logger.info(f"Résultat ir.model.data : {records}")
             if records:
                 return records[0].get("res_id")
         except Exception as e:
             logger.error(f"Erreur lors de la récupération du XML ID {xml_id}: {e}")
 
         return None
+
+    # ─────────────────────────────────────────────
+    # RÉSOLUTION zte.pdv depuis res.users
+    # ─────────────────────────────────────────────
+    def _get_or_create_pdv_id(self, res_users_id: int) -> int:
+        """
+        product.imei.pdv_id pointe vers zte.pdv (pas res.users directement).
+        Cette méthode retrouve (ou crée) la fiche zte.pdv correspondant à
+        l'utilisateur PDV connecté, et retourne son ID — celui à utiliser
+        pour tout write/domain sur product.imei.pdv_id.
+        """
+        records = self._call(
+            "zte.pdv", "search_read",
+            [[["user_id", "=", res_users_id]]],
+            {"fields": ["id"], "limit": 1}
+        )
+        if records:
+            return records[0]["id"]
+
+        # Auto-création, comme le fait déjà product_imei.py côté activation
+        zte_pdv_id = self._call("zte.pdv", "create", [{"user_id": res_users_id}])
+        logger.info(f"Fiche zte.pdv créée automatiquement pour res.users={res_users_id}")
+        return zte_pdv_id
 
     # ─────────────────────────────────────────────
     # CRÉATION COMPTE PDV
@@ -209,28 +243,17 @@ class OdooClient:
                 "service": "common", "method": "authenticate",
                 "args": [self.db, username, password, {}]
             },
-            "id": 4
+            "id": 3
         }
+
         try:
-            resp = requests.post(self.jsonrpc_url, json=payload, verify=False, timeout=10)
-            resp.raise_for_status()
-            user_uid = resp.json().get("result")
+            response = requests.post(self.jsonrpc_url, json=payload, verify=False, timeout=10)
+            response.raise_for_status()
+            user_uid = response.json().get("result")
 
-            # Odoo retourne False si mauvais mdp ou compte inactif
             if not user_uid:
-                # Distinguer "mauvais mdp" de "compte inactif"
-                existing = self._call(
-                    "res.users", "search_read",
-                    [["&",
-                      "|", ["active", "=", True], ["active", "=", False],
-                      ["login", "=", username]]],
-                    {"fields": ["active"], "limit": 1}
-                )
-                if existing and not existing[0]["active"]:
-                    raise ValueError("Compte en attente de validation par un administrateur.")
-                raise ValueError("Identifiants incorrects.")
+                raise ValueError("Identifiants invalides.")
 
-            # Lire infos + groupes
             user_data = self._call(
                 "res.users", "read",
                 [[user_uid]],
@@ -286,7 +309,8 @@ class OdooClient:
         Scan IMEI par un PDV :
         - Cherche par IMEI1 OU IMEI2 (même téléphone, même enregistrement)
         - Vérifie que le téléphone n'est pas déjà réclamé
-        - Associe au PDV, enregistre la photo et la date de scan
+        - Associe au PDV (résolution res.users → zte.pdv), enregistre la
+          garantie (image ou document) et la date de scan
         - Met le statut à 'scanne_pdv'
         - Retourne produit + bonus + statut activation
         Le mécanisme de bonus différé (si is_active=False) est géré côté Odoo
@@ -320,11 +344,15 @@ class OdooClient:
         imei1   = record.get(settings.IMEI_FIELD, "")
         imei2   = record.get(settings.IMEI2_FIELD, "")
 
-        # 2. Vérifier que ce téléphone n'est pas déjà scanné
+        # 2. Résoudre la fiche zte.pdv du PDV connecté, puis vérifier que ce
+        #    téléphone n'est pas déjà scanné (product.imei.pdv_id pointe
+        #    vers zte.pdv, PAS vers res.users — d'où la résolution ici).
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+
         existing_pdv = record.get(settings.IMEI_PDV_FIELD)
         if existing_pdv:
             existing_id = existing_pdv[0] if isinstance(existing_pdv, list) else existing_pdv
-            if existing_id == pdv_user_id:
+            if existing_id == pdv_id:
                 raise ValueError("Vous avez déjà scanné ce téléphone.")
             raise ValueError("Ce téléphone a déjà été scanné par un autre Point de Vente.")
 
@@ -348,7 +376,7 @@ class OdooClient:
 
         # 5. Mettre à jour l'IMEI dans Odoo
         write_vals = {
-            settings.IMEI_PDV_FIELD:       pdv_user_id,
+            settings.IMEI_PDV_FIELD:       pdv_id,
             settings.IMEI_WARRANTY_FIELD:  warranty_photo_b64,
             settings.IMEI_DATE_SCAN_FIELD: now_str,
             "status":                      "scanne_pdv",
@@ -360,8 +388,8 @@ class OdooClient:
 
         logger.info(
             f"IMEI scanné : id={imei_id} imei1={imei1} imei2={imei2} "
-            f"pdv_user={pdv_user_id} activé={is_activated} bonus={bonus_amount} DA "
-            f"garantie={warranty_filename or 'sans nom'}"
+            f"pdv_user={pdv_user_id} (zte.pdv={pdv_id}) activé={is_activated} "
+            f"bonus={bonus_amount} DA garantie={warranty_filename or 'sans nom'}"
         )
 
         return {
@@ -379,10 +407,11 @@ class OdooClient:
     # ─────────────────────────────────────────────
     def get_pdv_imei_list(self, pdv_user_id: int, statut: str = None) -> dict:
         """
-        Récupère tous les IMEI scannés par un PDV (filtré par pdv_id = res.users ID).
+        Récupère tous les IMEI scannés par un PDV.
         Filtre optionnel : pending (non activé) / claimed (activé) / all (défaut)
         """
-        domain = [[settings.IMEI_PDV_FIELD, "=", pdv_user_id]]
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+        domain = [[settings.IMEI_PDV_FIELD, "=", pdv_id]]
 
         if statut == "pending":
             domain.append([settings.IMEI_ACTIVATED_FIELD, "=", False])

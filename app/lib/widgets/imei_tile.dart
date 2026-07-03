@@ -124,22 +124,32 @@ class ImeiTile extends StatelessWidget {
                               ),
                             ),
 
-                            // Bonus (confirmed only)
-                            if (status == 'confirmed' && data.bonus != '0') ...[
+                            // Bonus: green + "+" when confirmed (earned),
+                            // amber + clock when still pending (potential —
+                            // not yet credited to zte.pdv.bonus_total until
+                            // the admin activates the IMEI in Odoo).
+                            if (data.bonus != '0') ...[
                               const SizedBox(height: 5),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
-                                    Icons.add_rounded,
+                                  Icon(
+                                    status == 'confirmed'
+                                        ? Icons.add_rounded
+                                        : Icons.schedule_rounded,
                                     size: 11,
-                                    color: AppColors.green,
+                                    color: status == 'confirmed'
+                                        ? AppColors.green
+                                        : AppColors.amber,
                                   ),
+                                  const SizedBox(width: 2),
                                   Text(
                                     '${data.bonus} DZD',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
-                                      color: AppColors.green,
+                                      color: status == 'confirmed'
+                                          ? AppColors.green
+                                          : AppColors.amber,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),

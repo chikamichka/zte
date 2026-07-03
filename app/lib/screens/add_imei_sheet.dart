@@ -100,7 +100,7 @@ class _AddImeiSheetState extends State<AddImeiSheet> {
       final result = await _authService.scanImei(
         imei: v,
         warrantyPhotoBase64: photoB64,
-        warrantyFilename: garantie.name,   
+        warrantyFilename: garantie.name,
       );
 
       if (!mounted) return;
@@ -122,9 +122,15 @@ class _AddImeiSheetState extends State<AddImeiSheet> {
       ));
     } catch (e) {
       if (!mounted) return;
+      // Odoo JSON-RPC faults can come back as a huge dict/traceback string —
+      // keep it short and readable so the sheet never overflows.
+      var msg = e.toString().replaceFirst('Exception: ', '');
+      if (msg.length > 200) {
+        msg = '${msg.substring(0, 200)}…';
+      }
       setState(() {
         _loading = false;
-        _submitError = e.toString().replaceFirst('Exception: ', '');
+        _submitError = msg;
       });
     }
   }
@@ -137,45 +143,52 @@ class _AddImeiSheetState extends State<AddImeiSheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: Container(
-        decoration: BoxDecoration(
-          color: t.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 260),
-          transitionBuilder: (child, anim) =>
-              FadeTransition(opacity: anim, child: child),
-          child: _step == 0
-              ? _StepImei(
-                  key: const ValueKey(0),
-                  ctrl: _imeiCtrl,
-                  error: _error,
-                  onErrorClear: () => setState(() => _error = null),
-                  onScanTap: () async {
-                    FocusScope.of(context).unfocus();
-                    final imei = await ScanScreen.push(context);
-                    if (imei != null && mounted) {
-                      setState(() { _imeiCtrl.text = imei; _error = null; });
-                    }
-                  },
-                  onNext: _goToGarantie,
-                  s: s, t: t,
-                )
-              : _StepGarantie(
-                  key: const ValueKey(1),
-                  garantie: _garantie,
-                  isMobile: _isMobile,
-                  loading: _loading,
-                  error: _submitError,
-                  onCamera:  _loading ? () {} : _pickCamera,
-                  onGallery: _loading ? () {} : _pickGallery,
-                  onFile:    _loading ? () {} : _pickFile,
-                  onBack: _loading ? () {} : () => setState(() { _step = 0; _garantie = null; }),
-                  onSubmit: (_garantie != null && !_loading) ? _submit : null,
-                  t: t,
-                ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: t.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 12, 24, 36),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, anim) =>
+                  FadeTransition(opacity: anim, child: child),
+              child: _step == 0
+                  ? _StepImei(
+                      key: const ValueKey(0),
+                      ctrl: _imeiCtrl,
+                      error: _error,
+                      onErrorClear: () => setState(() => _error = null),
+                      onScanTap: () async {
+                        FocusScope.of(context).unfocus();
+                        final imei = await ScanScreen.push(context);
+                        if (imei != null && mounted) {
+                          setState(() { _imeiCtrl.text = imei; _error = null; });
+                        }
+                      },
+                      onNext: _goToGarantie,
+                      s: s, t: t,
+                    )
+                  : _StepGarantie(
+                      key: const ValueKey(1),
+                      garantie: _garantie,
+                      isMobile: _isMobile,
+                      loading: _loading,
+                      error: _submitError,
+                      onCamera:  _loading ? () {} : _pickCamera,
+                      onGallery: _loading ? () {} : _pickGallery,
+                      onFile:    _loading ? () {} : _pickFile,
+                      onBack: _loading ? () {} : () => setState(() { _step = 0; _garantie = null; }),
+                      onSubmit: (_garantie != null && !_loading) ? _submit : null,
+                      t: t,
+                    ),
+            ),
+          ),
         ),
       ),
     );
