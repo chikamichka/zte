@@ -10,6 +10,7 @@ import '../widgets/imei_tile.dart';
 import 'add_imei_sheet.dart';
 import 'profile_screen.dart';
 import 'redeem_screen.dart';
+import 'bonus_history_screen.dart';
 
 // ─── Root Shell ───────────────────────────────────────────────────────────────
 class HomeScreen extends StatefulWidget {
@@ -26,6 +27,27 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   String? _error;
 
+  // The balance now lives on the server (Odoo tracks redemptions via
+  // zte.pdv.redemption), so this is just a local cache of the last fetch —
+  // never mutated directly, always replaced by what the backend returns.
+  double _credit = 0;
+
+  Future<void> _loadBalance() async {
+    try {
+      final balance = await _authService.getBalance();
+      if (!mounted) return;
+      setState(() => _credit = balance.balance);
+    } catch (e) {
+      // Don't crash the screen over a balance hiccup, but DO surface it —
+      // silently swallowing this made a real backend issue invisible.
+      debugPrint('⚠️ Balance fetch failed: $e');
+    }
+  }
+
+  void _onBalanceUpdated(double newBalance) {
+    setState(() => _credit = newBalance);
+  }
+
   Future<void> _loadImeis() async {
     setState(() { _loading = true; _error = null; });
     try {
@@ -40,12 +62,13 @@ class _HomeScreenState extends State<HomeScreen> {
         _error = e.toString().replaceFirst('Exception: ', '');
       });
     }
+    _loadBalance();
   }
 
   void _addImei(ImeiEntry entry) => setState(() => _imeis.insert(0, entry));
 
   List<Widget> get _screens => [
-        _HomeTab(imeis: _imeis, loading: _loading),
+        _HomeTab(imeis: _imeis, loading: _loading, credit: _credit, onRefresh: _loadImeis),
         _ImeisTab(
           imeis: _imeis,
           onAdd: _addImei,
@@ -53,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
           error: _error,
           onRefresh: _loadImeis,
         ),
-        const RedeemScreen(),
+        RedeemScreen(credit: _credit, onBalanceUpdated: _onBalanceUpdated),
         const ProfileScreen(),
       ];
 
@@ -84,7 +107,13 @@ class _HomeScreenState extends State<HomeScreen> {
         body: IndexedStack(index: _currentIndex, children: _screens),
         bottomNavigationBar: _AppNavBar(
           currentIndex: _currentIndex,
-          onTap: (i) => setState(() => _currentIndex = i),
+          onTap: (i) {
+            setState(() => _currentIndex = i);
+            // Cheap enough to just refresh on every tab switch: this is
+            // what catches "I activated it in Odoo, let me check the app"
+            // without the person needing to know a pull-to-refresh exists.
+            _loadImeis();
+          },
           t: t,
           s: s,
         ),
@@ -209,7 +238,14 @@ class _NavItem extends StatelessWidget {
 class _HomeTab extends StatefulWidget {
   final List<ImeiEntry> imeis;
   final bool loading;
-  const _HomeTab({required this.imeis, required this.loading});
+  final double credit;
+  final Future<void> Function() onRefresh;
+  const _HomeTab({
+    required this.imeis,
+    required this.loading,
+    required this.credit,
+    required this.onRefresh,
+  });
   @override
   State<_HomeTab> createState() => _HomeTabState();
 }
@@ -241,42 +277,70 @@ class _HomeTabState extends State<_HomeTab> {
 
     final confirmed = widget.imeis.where((e) => e.status == 'confirmed').length;
     final pending   = widget.imeis.where((e) => e.status == 'pending').length;
-    final totalCredit = widget.imeis
-        .where((e) => e.status == 'confirmed')
-        .fold<double>(0, (sum, e) => sum + (double.tryParse(e.bonus) ?? 0));
 
     return Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _HomeHeader(t: t, s: s),
-              const SizedBox(height: 22),
-              CreditCard(credit: totalCredit, isDark: t.isDark),
-              const SizedBox(height: 18),
-              _StatsRow(
-                confirmed: confirmed,
-                pending: pending,
-                total: widget.imeis.length,
-                s: s,
-                t: t,
-              ),
-              const SizedBox(height: 26),
-              _SectionHeader(title: s.recentActivity, trailing: s.seeAll),
-              const SizedBox(height: 12),
-              if (widget.imeis.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Text(s.noImeis,
-                      style: TextStyle(color: t.sub, fontSize: 13)),
-                )
-              else
-                ...widget.imeis.take(3).map((e) => ImeiTile(data: e)),
-            ],
+        child: RefreshIndicator(
+          onRefresh: widget.onRefresh,
+          color: AppColors.cyan,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _HomeHeader(t: t, s: s),
+                const SizedBox(height: 22),
+                CreditCard(credit: widget.credit, isDark: t.isDark),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const BonusHistoryScreen()),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Historique',
+                          style: TextStyle(
+                            color: AppColors.cyan,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(width: 2),
+                        Icon(Icons.chevron_right_rounded, color: AppColors.cyan, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                _StatsRow(
+                  confirmed: confirmed,
+                  pending: pending,
+                  total: widget.imeis.length,
+                  s: s,
+                  t: t,
+                ),
+                const SizedBox(height: 26),
+                _SectionHeader(title: s.recentActivity, trailing: s.seeAll),
+                const SizedBox(height: 12),
+                if (widget.imeis.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Text(s.noImeis,
+                        style: TextStyle(color: t.sub, fontSize: 13)),
+                  )
+                else
+                  ...widget.imeis.take(3).map((e) => ImeiTile(data: e)),
+              ],
+            ),
           ),
         ),
       ),

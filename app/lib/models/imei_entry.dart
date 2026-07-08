@@ -2,6 +2,9 @@
 /// Extracted so every screen can import them without pulling in UI code.
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 // ─── AttachedFile ─────────────────────────────────────────────────────────────
 class AttachedFile {
   final String path;
@@ -9,11 +12,18 @@ class AttachedFile {
   final String extension;
   final bool isImage;
 
+  /// In-memory bytes for files that don't live on local disk — namely the
+  /// garantie fetched back from Odoo (base64) via GET /pdv/imeis/{imei}/warranty.
+  /// When this is set, [path] is empty and rendering must use Image.memory
+  /// instead of Image.file.
+  final Uint8List? bytes;
+
   const AttachedFile({
     required this.path,
     required this.name,
     required this.extension,
     required this.isImage,
+    this.bytes,
   });
 
   factory AttachedFile.image(String path) {
@@ -28,6 +38,22 @@ class AttachedFile {
     final ext  = name.contains('.') ? name.split('.').last.toLowerCase() : '';
     final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext);
     return AttachedFile(path: path, name: name, extension: ext, isImage: isImage);
+  }
+
+  /// Rebuilds the garantie from the base64 payload returned by
+  /// GET /pdv/imeis/{imei}/warranty. This is what lets the detail screen
+  /// show the garantie again after an app restart, since the file picked
+  /// at scan time only ever existed as a local path in memory.
+  factory AttachedFile.fromBase64(String base64Data, String filename) {
+    final ext = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
+    final isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(ext);
+    return AttachedFile(
+      path: '',
+      name: filename,
+      extension: ext,
+      isImage: isImage,
+      bytes: base64Decode(base64Data),
+    );
   }
 }
 

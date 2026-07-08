@@ -11,6 +11,7 @@ class PDVUser {
   final int partnerId;
   final String type;
   final String? wilaya;
+  final String? phone;
 
   const PDVUser({
     required this.id,
@@ -19,6 +20,7 @@ class PDVUser {
     required this.partnerId,
     required this.type,
     this.wilaya,
+    this.phone,
   });
 
   factory PDVUser.fromJson(Map<String, dynamic> j) => PDVUser(
@@ -28,6 +30,7 @@ class PDVUser {
         partnerId: j['partner_id'] as int,
         type: j['type'] as String,
         wilaya: j['wilaya'] as String?,
+        phone: j['phone'] as String?,
       );
 }
 
@@ -38,11 +41,111 @@ class AuthResult {
   const AuthResult({required this.accessToken, required this.user});
 }
 
+class PDVBonusLine {
+  final String date;
+  final String? imei;
+  final String productName;
+  final double bonusAmount;
+
+  const PDVBonusLine({
+    required this.date,
+    this.imei,
+    required this.productName,
+    required this.bonusAmount,
+  });
+
+  factory PDVBonusLine.fromJson(Map<String, dynamic> j) => PDVBonusLine(
+        date: j['date'] as String? ?? '',
+        imei: j['imei'] as String?,
+        productName: j['product_name'] as String? ?? '',
+        bonusAmount: (j['bonus_amount'] as num?)?.toDouble() ?? 0.0,
+      );
+}
+
+class PDVBonusHistory {
+  final List<PDVBonusLine> lines;
+  final double totalBonus;
+  final int count;
+
+  const PDVBonusHistory({
+    required this.lines,
+    required this.totalBonus,
+    required this.count,
+  });
+
+  factory PDVBonusHistory.fromJson(Map<String, dynamic> j) => PDVBonusHistory(
+        lines: (j['history'] as List<dynamic>? ?? [])
+            .map((e) => PDVBonusLine.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        totalBonus: (j['total_bonus'] as num?)?.toDouble() ?? 0.0,
+        count: j['count'] as int? ?? 0,
+      );
+}
+
+class PDVRedemptionLine {
+  final String date;
+  final String operator;
+  final String phone;
+  final double amount;
+
+  const PDVRedemptionLine({
+    required this.date,
+    required this.operator,
+    required this.phone,
+    required this.amount,
+  });
+
+  factory PDVRedemptionLine.fromJson(Map<String, dynamic> j) => PDVRedemptionLine(
+        date: j['date'] as String? ?? '',
+        operator: j['operator'] as String? ?? '',
+        phone: j['phone'] as String? ?? '',
+        amount: (j['amount'] as num?)?.toDouble() ?? 0.0,
+      );
+}
+
+class PDVRedemptionHistory {
+  final List<PDVRedemptionLine> lines;
+  final double totalRedeemed;
+  final int count;
+
+  const PDVRedemptionHistory({
+    required this.lines,
+    required this.totalRedeemed,
+    required this.count,
+  });
+
+  factory PDVRedemptionHistory.fromJson(Map<String, dynamic> j) => PDVRedemptionHistory(
+        lines: (j['history'] as List<dynamic>? ?? [])
+            .map((e) => PDVRedemptionLine.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        totalRedeemed: (j['total_redeemed'] as num?)?.toDouble() ?? 0.0,
+        count: j['count'] as int? ?? 0,
+      );
+}
+
 class PDVImeiStats {
   final int count;
   final double totalBonus;
 
   const PDVImeiStats({required this.count, required this.totalBonus});
+}
+
+class PDVBalance {
+  final double earnedTotal;
+  final double redeemedTotal;
+  final double balance;
+
+  const PDVBalance({
+    required this.earnedTotal,
+    required this.redeemedTotal,
+    required this.balance,
+  });
+
+  factory PDVBalance.fromJson(Map<String, dynamic> j) => PDVBalance(
+        earnedTotal: (j['earned_total'] as num?)?.toDouble() ?? 0.0,
+        redeemedTotal: (j['redeemed_total'] as num?)?.toDouble() ?? 0.0,
+        balance: (j['balance'] as num?)?.toDouble() ?? 0.0,
+      );
 }
 
 // ── Service ───────────────────────────────────────────────────────────────────
@@ -131,6 +234,7 @@ class AuthService {
         'partner_id': user.partnerId,
         'type': user.type,
         'wilaya': user.wilaya,
+        'phone': user.phone,
       }));
 
       return AuthResult(accessToken: token, user: user);
@@ -222,6 +326,124 @@ Future<Map<String, dynamic>> scanImei({
       count: json['count'] as int? ?? 0,
       totalBonus: (json['total_bonus'] as num?)?.toDouble() ?? 0.0,
     );
+  }
+
+  // ── Balance & redeem ─────────────────────────────────────────────────────
+
+  /// Fetches the PDV's real balance as computed by the backend
+  /// (sum of confirmed bonuses minus everything already redeemed).
+  /// Always call this instead of computing credit locally — the server
+  /// is the only source of truth that survives app restarts.
+  /// 
+  /// Fetches the PDV's full bonus history (one line per activated IMEI),
+  /// as tracked server-side in zte.pdv.bonus.line.
+  Future<PDVBonusHistory> getBonusHistory() async {
+    final uri = Uri.parse('$_baseUrl/pdv/bonus-history');
+    final headers = await authHeaders;
+
+    final response = await http
+        .get(uri, headers: headers)
+        .timeout(const Duration(seconds: 15));
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(json['detail'] ?? "Impossible de charger l'historique des bonus.");
+    }
+
+    return PDVBonusHistory.fromJson(json);
+  }
+
+  Future<PDVRedemptionHistory> getRedemptionHistory() async {
+  final uri = Uri.parse('$_baseUrl/pdv/redemption-history');
+  final headers = await authHeaders;
+
+  final response = await http
+      .get(uri, headers: headers)
+      .timeout(const Duration(seconds: 15));
+
+  final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+  if (response.statusCode != 200) {
+    throw Exception(json['detail'] ?? "Impossible de charger l'historique des recharges.");
+  }
+
+  return PDVRedemptionHistory.fromJson(json);
+ }
+  Future<PDVBalance> getBalance() async {
+    final uri = Uri.parse('$_baseUrl/pdv/balance');
+    final headers = await authHeaders;
+
+    final response = await http
+        .get(uri, headers: headers)
+        .timeout(const Duration(seconds: 15));
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(json['detail'] ?? 'Impossible de charger le solde.');
+    }
+
+    return PDVBalance.fromJson(json);
+  }
+
+  /// Performs an operator top-up: debits the PDV's balance server-side and
+  /// returns the fresh balance. Throws (e.g. insufficient balance) if the
+  /// backend rejects it — nothing is deducted locally until this succeeds.
+  Future<double> redeem({
+    required String operatorId,
+    required String phone,
+    required double amount,
+  }) async {
+    final uri = Uri.parse('$_baseUrl/pdv/redeem');
+    final headers = await authHeaders;
+
+    final response = await http
+        .post(
+          uri,
+          headers: headers,
+          body: jsonEncode({
+            'operator': operatorId,
+            'phone': phone,
+            'amount': amount,
+          }),
+        )
+        .timeout(const Duration(seconds: 20));
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(json['detail'] ?? 'Erreur lors de la recharge.');
+    }
+
+    return (json['new_balance'] as num).toDouble();
+  }
+
+  // ── Garantie ─────────────────────────────────────────────────────────────
+
+  /// Fetches the garantie (photo or document) saved server-side in Odoo for
+  /// a given IMEI (`image_garentie`, base64-encoded). The scan flow only
+  /// keeps the locally-picked file in memory for the current session, so
+  /// this is what restores the garantie preview after an app restart —
+  /// call it whenever an [ImeiEntry] doesn't already carry one.
+  /// Returns `null` if no garantie is on file for this IMEI (404).
+  Future<Map<String, dynamic>?> getWarranty(String imei) async {
+    final uri = Uri.parse('$_baseUrl/pdv/imeis/$imei/warranty');
+    final headers = await authHeaders;
+
+    final response = await http
+        .get(uri, headers: headers)
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 404) return null;
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode != 200) {
+      throw Exception(json['detail'] ?? 'Impossible de charger la garantie.');
+    }
+
+    return json; // {photo_base64, filename}
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────────

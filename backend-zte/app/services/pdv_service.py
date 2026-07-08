@@ -113,3 +113,61 @@ class PDVAuthService:
             return self.odoo_client.get_pdv_imei_list(pdv_user_id, statut)
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
+
+    # ── Solde / Recharge ─────────────────────────────────────────────────
+
+    def get_balance(self, pdv_user_id: int) -> dict:
+        try:
+            return self.odoo_client.get_pdv_balance(pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(e)
+            )
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    def redeem_credit(self, pdv_user_id: int, operator: str,
+                       phone: str, amount: float) -> dict:
+        try:
+            return self.odoo_client.redeem_credit(
+                pdv_user_id=pdv_user_id,
+                operator=operator,
+                phone=phone,
+                amount=amount,
+            )
+        except ValueError as e:
+            # solde insuffisant, montant invalide, etc.
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e)
+            )
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Erreur serveur lors de la recharge : {str(e)}"
+            )
+        
+    def get_bonus_history(self, pdv_user_id: int) -> dict:
+        try:
+            return self.odoo_client.get_pdv_bonus_history(pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        
+    def get_redemption_history(self, pdv_user_id: int) -> dict:
+     try:
+        return self.odoo_client.get_pdv_redemption_history(pdv_user_id)
+     except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+     except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+     
+    def get_warranty(self, imei: str, pdv_user_id: int) -> dict:
+     try:
+        return self.odoo_client.get_imei_warranty(imei, pdv_user_id)
+     except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+     except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

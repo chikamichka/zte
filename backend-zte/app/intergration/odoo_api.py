@@ -279,9 +279,10 @@ class OdooClient:
             partner = self._call(
                 "res.partner", "read",
                 [[partner_id]],
-                {"fields": ["city"]}
+                {"fields": ["city","phone"]}
             )
             wilaya = partner[0].get("city") or None
+            phone = partner[0].get("phone") or None
 
             return {
                 "id":         user["id"],
@@ -289,6 +290,7 @@ class OdooClient:
                 "username":   user["login"],
                 "partner_id": partner_id,
                 "wilaya":     wilaya,
+                "phone":      phone,
                 "type":       "pdv"
             }
 
@@ -465,6 +467,163 @@ class OdooClient:
             })
 
         return {"imeis": result, "total_bonus": total_bonus, "count": len(result)}
+
+    # ─────────────────────────────────────────────
+    # SOLDE / RECHARGE (crédit gagné - crédit dépensé)
+    # ─────────────────────────────────────────────
+    # bonus_total est déjà tenu à jour côté Odoo par ZtePdv.add_bonus(),
+    # appelé automatiquement depuis product.imei.write() lors de
+    # l'activation. On ne le recalcule donc jamais ici — on le lit tel
+    # quel, et on gère uniquement le côté "dépensé" (credit_redeemed).
+    def get_pdv_balance(self, pdv_user_id: int) -> dict:
+        """
+        Lit le solde du PDV directement sur sa fiche zte.pdv.
+        C'est la source de vérité unique : le backend (pas le téléphone
+        du vendeur) décide du solde restant.
+        """
+        pdv_id  = self._get_or_create_pdv_id(pdv_user_id)
+        records = self._call(
+            "zte.pdv", "read",
+            [[pdv_id]],
+            {"fields": ["bonus_total", "credit_redeemed", "credit_balance"]}
+        )
+        if not records:
+            raise ValueError("Fiche PDV introuvable.")
+
+        rec = records[0]
+        return {
+            "earned_total":   rec.get("bonus_total") or 0.0,
+            "redeemed_total": rec.get("credit_redeemed") or 0.0,
+            "balance":        rec.get("credit_balance") or 0.0,
+        }
+
+    def redeem_credit(self, pdv_user_id: int, operator: str,
+                       phone: str, amount: float) -> dict:
+        """
+        Débite le solde du PDV pour une recharge opérateur :
+        - vérifie le solde actuel (credit_balance)
+        - crée une ligne d'historique zte.pdv.redemption (traçabilité)
+        - incrémente credit_redeemed, ce qui recalcule automatiquement
+          credit_balance côté Odoo (champ compute stocké)
+        """
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+
+        pdv_id       = self._get_or_create_pdv_id(pdv_user_id)
+        balance_info = self.get_pdv_balance(pdv_user_id)
+
+        if amount > balance_info["balance"]:
+            raise ValueError("Solde insuffisant pour cette recharge.")
+
+        now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+        # 1. Historique (traçabilité, jamais modifié après coup)
+        self._call(
+            "zte.pdv.redemption", "create", [{
+                "pdv_id":   pdv_id,
+                "operator": operator,
+                "phone":    phone,
+                "amount":   amount,
+                "date":     now_str,
+            }]
+        )
+
+        # 2. Débit du solde : on écrit le nouveau total dépensé, Odoo
+        #    recalcule credit_balance tout seul (compute dépendant, store=True)
+        new_redeemed = balance_info["redeemed_total"] + amount
+        self._call(
+            "zte.pdv", "write",
+            [[pdv_id], {"credit_redeemed": new_redeemed}]
+        )
+
+        new_balance = balance_info["earned_total"] - new_redeemed
+        logger.info(
+            f"Recharge : pdv={pdv_id} operateur={operator} telephone={phone} "
+            f"montant={amount} nouveau_solde={new_balance}"
+        )
+        return {"new_balance": new_balance}
+    
+    def get_pdv_bonus_history(self, pdv_user_id: int) -> dict:
+        """
+        Historique des bonus crédités à ce PDV (une ligne par IMEI activé).
+        Lu depuis zte.pdv.bonus.line, triée du plus récent au plus ancien.
+        """
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+
+        records = self._call(
+            "zte.pdv.bonus.line", "search_read",
+            [[["pdv_id", "=", pdv_id]]],
+            {
+                "fields": ["date", "imei_id", "product_id", "bonus_amount"],
+                "order": "date desc",
+            }
+        )
+
+        history = []
+        total = 0.0
+        for r in records:
+            imei_field = r.get("imei_id")
+            product_field = r.get("product_id")
+            amount = r.get("bonus_amount") or 0.0
+            total += amount
+            history.append({
+                "date":         str(r.get("date") or ""),
+                "imei":         imei_field[1] if isinstance(imei_field, list) else None,
+                "product_name": product_field[1] if isinstance(product_field, list) else "",
+                "bonus_amount": amount,
+            })
+
+        return {"history": history, "total_bonus": total, "count": len(history)}
+    
+    def get_pdv_redemption_history(self, pdv_user_id: int) -> dict:
+     """
+     Historique des recharges (rédemptions) faites par ce PDV.
+     Lu depuis zte.pdv.redemption, triée du plus récent au plus ancien.
+     """
+     pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+
+     records = self._call(
+        "zte.pdv.redemption", "search_read",
+        [[["pdv_id", "=", pdv_id]]],
+        {
+            "fields": ["date", "operator", "phone", "amount"],
+            "order": "date desc",
+        }
+     )
+
+     history = []
+     total = 0.0
+     for r in records:
+        amount = r.get("amount") or 0.0
+        total += amount
+        history.append({
+            "date":     str(r.get("date") or ""),
+            "operator": r.get("operator") or "",
+            "phone":    r.get("phone") or "",
+            "amount":   amount,
+        })
+
+     return {"history": history, "total_redeemed": total, "count": len(history)}
+    
+    def get_imei_warranty(self, imei: str, pdv_user_id: int) -> dict:
+     """Récupère la photo de garantie d'un IMEI pour le PDV connecté."""
+     pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+     domain = [
+        "&",
+        [settings.IMEI_PDV_FIELD, "=", pdv_id],
+        "|", [settings.IMEI_FIELD, "=", imei], [settings.IMEI2_FIELD, "=", imei]
+     ]
+     records = self._call(
+        settings.IMEI_MODEL, "search_read", [domain],
+        {"fields": [settings.IMEI_WARRANTY_FIELD, settings.IMEI_WARRANTY_FILENAME_FIELD], "limit": 1}
+     )
+     if not records or not records[0].get(settings.IMEI_WARRANTY_FIELD):
+         raise ValueError("Aucune photo de garantie trouvée pour cet IMEI.")
+        
+     return {
+        "photo_base64": records[0][settings.IMEI_WARRANTY_FIELD],
+        "filename": records[0].get(settings.IMEI_WARRANTY_FILENAME_FIELD) or "garantie.png"
+     }
 
 
 # Global instance of OdooClient (Singleton pattern)

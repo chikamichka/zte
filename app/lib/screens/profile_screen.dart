@@ -96,27 +96,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
             children: [
               const SizedBox(height: 16),
 
-              _ProfileCard(user: _user, t: t),
-
-              const SizedBox(height: 16),
-
+              // ── Top Side Side-by-Side Layout ──
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ProfileStat(
-                    value: _loadingStats ? '—' : '$_phonesSold',
-                    label: s.phonesSold,
+                  // Côté Gauche: Carte de Profil
+                  Expanded(
+                    flex: 11,
+                    child: _ProfileCard(user: _user, t: t),
                   ),
                   const SizedBox(width: 12),
-                  _ProfileStat(
-                    value: _loadingStats ? '—' : _totalBonus.toStringAsFixed(0),
-                    label: s.creditDzd,
-                    accent: AppColors.cyan,
+                  
+                  // Côté Droit: Statistiques empilées verticalement
+                  Expanded(
+                    flex: 9,
+                    child: Column(
+                      children: [
+                        _ProfileStat(
+                          value: _loadingStats ? '—' : '$_phonesSold',
+                          label: s.phonesSold,
+                        ),
+                        const SizedBox(width: 0, height: 12), // Espace entre les deux stats
+                        _ProfileStat(
+                          value: _loadingStats ? '—' : _totalBonus.toStringAsFixed(0),
+                          label: s.creditDzd,
+                          accent: AppColors.cyan,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
 
               const SizedBox(height: 16),
 
+              // Informations du compte (Liste des champs)
               Container(
                 decoration: BoxDecoration(
                   color: t.card,
@@ -131,8 +145,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     _Divider(isDark: t.isDark),
                     _ProfileRow(
-                      icon: Icons.badge_outlined,
-                      label: s.usernameField,
+                      icon: Icons.mail_outline_rounded,
+                      label: 'Email',
                       value: _user?.username ?? '—',
                     ),
                     _Divider(isDark: t.isDark),
@@ -141,15 +155,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       label: s.wilayaLabel,
                       value: _user?.wilaya ?? s.notSpecified,
                     ),
-                    // Phone + member-since dropped until the backend
-                    // returns them — see note in chat.
+                    _Divider(isDark: t.isDark),
+                    _ProfileRow(
+                      icon: Icons.phone_outlined,
+                      label: 'Téléphone',
+                      value: (_user?.phone != null && _user!.phone!.isNotEmpty) 
+                          ? _user!.phone! 
+                          : s.notSpecified,
+                    ),
                   ],
                 ),
               ),
 
               const SizedBox(height: 16),
 
-              // ── Language Selector (unchanged) ──
+              // ── Language Selector ──
               Container(
                 decoration: BoxDecoration(
                   color: t.card,
@@ -245,7 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
-// ─── Profile Card ─────────────────────────────────────────────────────────────
+// ─── Profile Card (Ajusté pour le côté gauche) ───────────────────────────────
 class _ProfileCard extends StatelessWidget {
   final PDVUser? user;
   final AppTheme t;
@@ -263,17 +283,18 @@ class _ProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(28),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
       decoration: BoxDecoration(
         color: t.card,
         borderRadius: AppRadius.bxl,
         boxShadow: [t.cardShadow],
       ),
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 72,
-            height: 72,
+            width: 56,
+            height: 56,
             decoration: BoxDecoration(
               color: AppColors.cyan.withOpacity(0.12),
               shape: BoxShape.circle,
@@ -287,29 +308,34 @@ class _ProfileCard extends StatelessWidget {
                 _initials,
                 style: const TextStyle(
                   color: AppColors.cyan,
-                  fontSize: 24,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             user?.name ?? 'Point de vente',
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.dmSans(
-              fontSize: 20,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
               color: t.fg,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             user?.wilaya ?? '—',
-            style: TextStyle(fontSize: 13, color: t.sub),
+            style: TextStyle(fontSize: 12, color: t.sub),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
               color: AppColors.cyan.withOpacity(0.1),
               borderRadius: BorderRadius.circular(20),
@@ -318,7 +344,7 @@ class _ProfileCard extends StatelessWidget {
               'Vendeur actif',
               style: TextStyle(
                 color: AppColors.cyan,
-                fontSize: 11,
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -329,7 +355,53 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-// ─── Language Option, Stat, Row, Divider ── (unchanged from your version)
+// ─── Profile Stat (Rendu réutilisable sans Expanded forcé) ───────────────────
+class _ProfileStat extends StatelessWidget {
+  final String value, label;
+  final Color? accent;
+
+  const _ProfileStat({required this.value, required this.label, this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppTheme.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+      decoration: BoxDecoration(
+        color: t.card, 
+        borderRadius: AppRadius.blg,
+        boxShadow: [t.cardShadow],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: accent ?? t.fg,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: t.sub),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Language Option ─────────────────────────────────────────────────────────
 class _LangOption extends StatelessWidget {
   final String label, flag;
   final bool selected;
@@ -387,43 +459,7 @@ class _LangOption extends StatelessWidget {
   }
 }
 
-class _ProfileStat extends StatelessWidget {
-  final String value, label;
-  final Color? accent;
-
-  const _ProfileStat({required this.value, required this.label, this.accent});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AppTheme.of(context);
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(color: t.card, borderRadius: AppRadius.blg),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: accent ?? t.fg,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: t.sub),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
+// ─── Profile Row ─────────────────────────────────────────────────────────────
 class _ProfileRow extends StatelessWidget {
   final IconData icon;
   final String label, value;
@@ -459,6 +495,7 @@ class _ProfileRow extends StatelessWidget {
   }
 }
 
+// ─── Divider ─────────────────────────────────────────────────────────────────
 class _Divider extends StatelessWidget {
   final bool isDark;
   const _Divider({required this.isDark});

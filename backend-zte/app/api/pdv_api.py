@@ -5,7 +5,8 @@ from app.core.security import get_current_pdv  # ton middleware JWT
 from app.services.pdv_service import PDVAuthService
 from app.schemas.pdv_schema import (
     PDVRegisterRequest, PDVRegisterResponse,
-    PDVLoginRequest, PDVLoginResponse
+    PDVLoginRequest, PDVLoginResponse,
+    PDVRedeemRequest, PDVRedeemResponse,PDVBonusHistoryResponse,PDVRedemptionHistoryResponse
 )
 router = APIRouter(prefix="/pdv", tags=["PDV"])
 
@@ -52,3 +53,55 @@ async def mes_imeis(
         pdv_user_id=current["id"],
         statut=statut
     )
+
+
+# ── Solde / Recharge ─────────────────────────────────────────────────────
+
+@router.get("/balance", response_model=dict)
+async def get_pdv_balance(
+    current: dict = Depends(get_current_pdv),
+    service: PDVAuthService = Depends()
+):
+    """Solde disponible du PDV (bonus gagné - crédit déjà rechargé)."""
+    return service.get_balance(pdv_user_id=current["id"])
+
+
+@router.post("/redeem", response_model=PDVRedeemResponse)
+async def redeem_credit(
+    redeem_data: PDVRedeemRequest,
+    current: dict = Depends(get_current_pdv),
+    service: PDVAuthService = Depends()
+):
+    """Recharge opérateur : débite le solde du PDV connecté."""
+    return service.redeem_credit(
+        pdv_user_id=current["id"],
+        operator=redeem_data.operator,
+        phone=redeem_data.phone,
+        amount=redeem_data.amount,
+    )
+
+@router.get("/bonus-history", response_model=PDVBonusHistoryResponse)
+async def get_pdv_bonus_history(
+    current: dict = Depends(get_current_pdv),
+    service: PDVAuthService = Depends()
+):
+    """Historique des bonus crédités (un par IMEI activé)."""
+    return service.get_bonus_history(pdv_user_id=current["id"])
+
+
+@router.get("/redemption-history", response_model=PDVRedemptionHistoryResponse)
+async def get_pdv_redemption_history(
+    current: dict = Depends(get_current_pdv),
+    service: PDVAuthService = Depends()
+):
+    """Historique des recharges effectuées (débits du solde)."""
+    return service.get_redemption_history(pdv_user_id=current["id"])
+
+@router.get("/imeis/{imei}/warranty", response_model=dict)
+async def get_imei_warranty(
+    imei: str,
+    current: dict = Depends(get_current_pdv),
+    service: PDVAuthService = Depends()
+):
+    """Récupérer la photo de garantie d'un IMEI spécifique scanné par ce PDV."""
+    return service.get_warranty(imei=imei, pdv_user_id=current["id"])

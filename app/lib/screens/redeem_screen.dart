@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/app_theme.dart';
 import '../l10n/app_strings.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_widgets.dart';
 import '../widgets/credit_card_widget.dart';
 
@@ -63,14 +64,20 @@ const _quickAmounts = [100, 200, 300, 500, 1000, 2000];
 
 // ─── Redeem Screen ────────────────────────────────────────────────────────────
 class RedeemScreen extends StatefulWidget {
-  const RedeemScreen({super.key});
+  final double credit;
+  final ValueChanged<double> onBalanceUpdated;
+
+  const RedeemScreen({
+    super.key,
+    required this.credit,
+    required this.onBalanceUpdated,
+  });
+
   @override
   State<RedeemScreen> createState() => _RedeemScreenState();
 }
 
 class _RedeemScreenState extends State<RedeemScreen> {
-  double _credit = 12500;
-
   @override
   void initState() {
     super.initState();
@@ -90,9 +97,9 @@ class _RedeemScreenState extends State<RedeemScreen> {
       backgroundColor: Colors.transparent,
       builder: (_) => _RechargeSheet(
         operator: op,
-        credit: _credit,
-        onSuccess: (amount) {
-          setState(() => _credit -= amount);
+        credit: widget.credit,
+        onSuccess: (newBalance) {
+          widget.onBalanceUpdated(newBalance);
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             content: Text(S.of(context).rechargeSuccess),
             backgroundColor: AppColors.green,
@@ -129,7 +136,7 @@ class _RedeemScreenState extends State<RedeemScreen> {
                   style: TextStyle(fontSize: 13, color: t.sub)),
 
               const SizedBox(height: 20),
-              CreditCard(credit: _credit, isDark: t.isDark),
+              CreditCard(credit: widget.credit, isDark: t.isDark),
               const SizedBox(height: 28),
 
               Text(s.redeemSubtitle,
@@ -312,8 +319,10 @@ class _RechargeSheet extends StatefulWidget {
 class _RechargeSheetState extends State<_RechargeSheet> {
   final _phoneCtrl  = TextEditingController();
   final _customCtrl = TextEditingController();
+  final _authService = AuthService();
   int? _selectedAmount;
   bool _useCustom = false;
+  bool _submitting = false;
   String? _phoneError, _amountError;
 
   @override
@@ -323,7 +332,7 @@ class _RechargeSheetState extends State<_RechargeSheet> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final s   = S.of(context);
     final op  = widget.operator;
     bool ok   = true;
@@ -352,13 +361,31 @@ class _RechargeSheetState extends State<_RechargeSheet> {
 
     if (!ok || amount == null) return;
 
+    // Client-side check is just a fast fail for UX — the server re-checks
+    // the real balance before writing anything, so this can never be bypassed.
     if (amount > widget.credit) {
       setState(() => _amountError = s.insufficientCredit);
       return;
     }
 
-    Navigator.pop(context);
-    widget.onSuccess(amount.toDouble());
+    setState(() { _submitting = true; _amountError = null; });
+
+    try {
+      final newBalance = await _authService.redeem(
+        operatorId: op.id,
+        phone: phone,
+        amount: amount.toDouble(),
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      widget.onSuccess(newBalance);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _amountError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
@@ -558,10 +585,13 @@ class _RechargeSheetState extends State<_RechargeSheet> {
               ],
 
               PrimaryButton(
-                label: s.confirmTopUp,
+                // NOTE: swap for s.processing (or your own key) once you add
+                // it to app_strings.dart — kept literal here so this compiles
+                // without touching your l10n file.
+                label: _submitting ? '...' : s.confirmTopUp,
                 color: op.primary,
                 colorEnd: op.secondary,
-                onTap: _submit,
+                onTap: _submitting ? () {} : _submit,
               ),
             ],
           ),
