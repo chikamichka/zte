@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
+import '../../../core/app_theme.dart';
+import '../../../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
 import '../screens/imei_detail_screen.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../core/app_theme.dart';
-import '../services/auth_service.dart';
+import '../../../core/app_theme.dart';
+import '../../../services/auth_service.dart';
 
 /// Displays the PDV's full transaction history — bonuses credited (+) and
 /// recharges redeemed (−), merged into a single chronological feed.

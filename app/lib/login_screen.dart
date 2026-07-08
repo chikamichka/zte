@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
-import '../widgets/app_widgets.dart';
-import '../services/auth_service.dart';
-import 'home_screen.dart';
+import 'core/app_theme.dart';
+import 'l10n/app_strings.dart';
+import 'widgets/app_widgets.dart';
+import 'services/auth_service.dart';
+import 'services_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -71,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen>
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, a, __) => const HomeScreen(),
+          pageBuilder: (_, a, __) => const ServicesScreen(),
           transitionsBuilder: (_, a, __, child) =>
               FadeTransition(opacity: a, child: child),
           transitionDuration: const Duration(milliseconds: 400),

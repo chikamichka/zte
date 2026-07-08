@@ -2,11 +2,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:google_fonts/google_fonts.dart';
-import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
+import '../../../core/app_theme.dart';
+import '../../../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
-import '../services/auth_service.dart';
-import '../widgets/app_widgets.dart';
+import '../../../services/auth_service.dart';
+import '../../../widgets/app_widgets.dart';
 
 // ─── IMEI Detail Screen (read-only) ──────────────────────────────────────────
 class ImeiDetailScreen extends StatefulWidget {

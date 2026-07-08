@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
-import '../services/auth_service.dart';
-import 'login_screen.dart';
+import '../../../core/app_theme.dart';
+import '../../../l10n/app_strings.dart';
+import '../../../services/auth_service.dart';
+import '../../../login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});

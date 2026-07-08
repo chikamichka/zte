@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../core/app_theme.dart';
-import '../widgets/app_widgets.dart';
-import '../services/auth_service.dart';
+import 'core/app_theme.dart';
+import 'widgets/app_widgets.dart';
+import 'services/auth_service.dart';
 
 // Algeria wilayas
 const List<String> _wilayas = [

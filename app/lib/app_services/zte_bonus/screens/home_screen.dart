@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/app_theme.dart';
-import '../l10n/app_strings.dart';
+import '../../../core/app_theme.dart';
+import '../../../l10n/app_strings.dart';
 import '../models/imei_entry.dart';
-import '../services/auth_service.dart';
+import '../../../services/auth_service.dart';
 import '../widgets/credit_card_widget.dart';
 import '../widgets/imei_tile.dart';
 import 'add_imei_sheet.dart';
