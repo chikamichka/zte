@@ -80,6 +80,7 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
   Widget build(BuildContext context) {
     final entry       = _entry;
     final t           = AppTheme.of(context);
+    final s           = S.of(context);
     final statusColor = StatusStyle.color(entry.status);
 
     return Scaffold(
@@ -112,7 +113,7 @@ class _ImeiDetailScreenState extends State<ImeiDetailScreen> {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      entry.status.toUpperCase(),
+                      s.statusLabel(entry.status),
                       style: TextStyle(
                           color: statusColor, fontSize: 11,
                           fontWeight: FontWeight.w700, letterSpacing: 0.5),

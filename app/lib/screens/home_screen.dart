@@ -26,6 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<ImeiEntry> _imeis = [];
   bool _loading = true;
   String? _error;
+  String? _wilaya;
 
   // The balance now lives on the server (Odoo tracks redemptions via
   // zte.pdv.redemption), so this is just a local cache of the last fetch —
@@ -65,10 +66,23 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadBalance();
   }
 
+  Future<void> _loadWilaya() async {
+    final user = await _authService.getStoredUser();
+    if (!mounted) return;
+    setState(() => _wilaya = user?.wilaya);
+  }
+
   void _addImei(ImeiEntry entry) => setState(() => _imeis.insert(0, entry));
 
   List<Widget> get _screens => [
-        _HomeTab(imeis: _imeis, loading: _loading, credit: _credit, onRefresh: _loadImeis),
+        _HomeTab(
+          imeis: _imeis,
+          loading: _loading,
+          credit: _credit,
+          wilaya: _wilaya,
+          onRefresh: _loadImeis,
+          onNavigateToTab: (i) => setState(() => _currentIndex = i),
+        ),
         _ImeisTab(
           imeis: _imeis,
           onAdd: _addImei,
@@ -85,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     languageNotifier.addListener(_rebuild);
     _loadImeis();
+    _loadWilaya();
   }
 
   void _rebuild() => setState(() {});
@@ -239,12 +254,16 @@ class _HomeTab extends StatefulWidget {
   final List<ImeiEntry> imeis;
   final bool loading;
   final double credit;
+  final String? wilaya;
   final Future<void> Function() onRefresh;
+  final ValueChanged<int> onNavigateToTab;
   const _HomeTab({
     required this.imeis,
     required this.loading,
     required this.credit,
+    required this.wilaya,
     required this.onRefresh,
+    required this.onNavigateToTab,
   });
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -294,7 +313,12 @@ class _HomeTabState extends State<_HomeTab> {
               children: [
                 _HomeHeader(t: t, s: s),
                 const SizedBox(height: 22),
-                CreditCard(credit: widget.credit, isDark: t.isDark),
+                CreditCard(
+                  credit: widget.credit,
+                  isDark: t.isDark,
+                  wilaya: widget.wilaya,
+                  onUsePressed: () => widget.onNavigateToTab(2),
+                ),
                 const SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerRight,
@@ -329,7 +353,11 @@ class _HomeTabState extends State<_HomeTab> {
                   t: t,
                 ),
                 const SizedBox(height: 26),
-                _SectionHeader(title: s.recentActivity, trailing: s.seeAll),
+                _SectionHeader(
+                  title: s.recentActivity,
+                  trailing: s.seeAll,
+                  onTrailingTap: () => widget.onNavigateToTab(1),
+                ),
                 const SizedBox(height: 12),
                 if (widget.imeis.isEmpty)
                   Padding(
@@ -367,7 +395,8 @@ class _HomeHeader extends StatelessWidget {
 // ─── Section Header ───────────────────────────────────────────────────────────
 class _SectionHeader extends StatelessWidget {
   final String title, trailing;
-  const _SectionHeader({required this.title, required this.trailing});
+  final VoidCallback? onTrailingTap;
+  const _SectionHeader({required this.title, required this.trailing, this.onTrailingTap});
 
   @override
   Widget build(BuildContext context) {
@@ -381,11 +410,15 @@ class _SectionHeader extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 color: t.fg,
                 letterSpacing: -0.2)),
-        Text(trailing,
-            style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.cyan,
-                fontWeight: FontWeight.w500)),
+        GestureDetector(
+          onTap: onTrailingTap,
+          behavior: HitTestBehavior.opaque,
+          child: Text(trailing,
+              style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.cyan,
+                  fontWeight: FontWeight.w500)),
+        ),
       ],
     );
   }

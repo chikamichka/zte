@@ -78,11 +78,22 @@ class RedeemScreen extends StatefulWidget {
 }
 
 class _RedeemScreenState extends State<RedeemScreen> {
+  final _authService = AuthService();
+  String? _wilaya;
+
   @override
   void initState() {
     super.initState();
     languageNotifier.addListener(_rebuild);
+    _loadWilaya();
   }
+
+  Future<void> _loadWilaya() async {
+    final user = await _authService.getStoredUser();
+    if (!mounted) return;
+    setState(() => _wilaya = user?.wilaya);
+  }
+
   void _rebuild() => setState(() {});
   @override
   void dispose() {
@@ -136,7 +147,7 @@ class _RedeemScreenState extends State<RedeemScreen> {
                   style: TextStyle(fontSize: 13, color: t.sub)),
 
               const SizedBox(height: 20),
-              CreditCard(credit: widget.credit, isDark: t.isDark),
+              CreditCard(credit: widget.credit, isDark: t.isDark, wilaya: _wilaya),
               const SizedBox(height: 28),
 
               Text(s.redeemSubtitle,

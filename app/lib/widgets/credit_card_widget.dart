@@ -6,7 +6,15 @@ import '../l10n/app_strings.dart';
 class CreditCard extends StatelessWidget {
   final double credit;
   final bool isDark;
-  const CreditCard({super.key, required this.credit, required this.isDark});
+  final String? wilaya;
+  final VoidCallback? onUsePressed;
+  const CreditCard({
+    super.key,
+    required this.credit,
+    required this.isDark,
+    this.wilaya,
+    this.onUsePressed,
+  });
 
   String get _formatted => credit
       .toStringAsFixed(0)
@@ -104,11 +112,17 @@ class CreditCard extends StatelessWidget {
                     const Icon(Icons.location_on_outlined,
                         color: Colors.white54, size: 13),
                     const SizedBox(width: 4),
-                    Text(s.sellerCity,
-                        style: const TextStyle(
-                            color: Colors.white60, fontSize: 12)),
+                    Text(
+                      (wilaya != null && wilaya!.isNotEmpty) ? wilaya! : s.sellerCity,
+                      style: const TextStyle(
+                          color: Colors.white60, fontSize: 12),
+                    ),
                   ]),
-                  _UseCreditButton(label: s.useCredit),
+                  GestureDetector(
+                    onTap: onUsePressed,
+                    behavior: HitTestBehavior.opaque,
+                    child: _UseCreditButton(label: s.useCredit),
+                  ),
                 ],
               ),
             ],
