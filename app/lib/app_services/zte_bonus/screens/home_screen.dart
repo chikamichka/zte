@@ -11,7 +11,7 @@ import 'add_imei_sheet.dart';
 import 'profile_screen.dart';
 import 'redeem_screen.dart';
 import 'bonus_history_screen.dart';
-import '../../../services_screen.dart';
+import '../../../screens/main_shell_screen.dart';
 
 // ─── Root Shell ───────────────────────────────────────────────────────────────
 class HomeScreen extends StatefulWidget {
@@ -86,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       nav.pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, a, __) => const ServicesScreen(),
+          pageBuilder: (_, a, __) => const MainShellScreen(),
           transitionsBuilder: (_, a, __, child) =>
               FadeTransition(opacity: a, child: child),
           transitionDuration: const Duration(milliseconds: 400),

@@ -27,12 +27,11 @@ const List<AppService> kAvailableServices = [
     icon: Icons.phone_android_rounded,
     available: true,
   ),
-  // Add future services here, e.g.:
-  // AppService(
-  //   id: 'banque',
-  //   name: 'Service Banque',
-  //   description: 'Suivi des dossiers de financement',
-  //   icon: Icons.account_balance_rounded,
-  //   available: false,
-  // ),
+  AppService(
+    id: 'store',
+    name: 'Store',
+    description: 'Boutique en ligne ZTE',
+    icon: Icons.storefront_rounded,
+    available: false,
+  ),
 ];

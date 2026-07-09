@@ -4,7 +4,7 @@ import 'core/app_theme.dart';
 import 'l10n/app_strings.dart';
 import 'widgets/app_widgets.dart';
 import 'services/auth_service.dart';
-import 'services_screen.dart';
+import 'screens/main_shell_screen.dart';
 import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -71,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen>
 
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, a, __) => const ServicesScreen(),
+          pageBuilder: (_, a, __) => const MainShellScreen(),
           transitionsBuilder: (_, a, __, child) =>
               FadeTransition(opacity: a, child: child),
           transitionDuration: const Duration(milliseconds: 400),
