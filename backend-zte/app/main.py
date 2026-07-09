@@ -29,5 +29,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth_router,prefix="/auth", tags=["Authentification Globale"])
-app.include_router(zte_router,prefix="/services/zte", tags=["Service ZTE - Points de Vente"])
+# NOTE: /api prefix restored here — the Flutter app's AuthService._baseUrl
+# is 'http://.../api', so every route needs to live under /api to match.
+app.include_router(auth_router, prefix="/api/auth", tags=["Authentification Globale"])
+app.include_router(zte_router, prefix="/api/services/zte", tags=["Service ZTE - Points de Vente"])

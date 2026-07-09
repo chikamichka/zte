@@ -26,7 +26,7 @@ class OdooClient:
         self.uid = None
 
         # Pour le rate limiting (basique, en mémoire)
-        self._attempts = {}  
+        self._attempts = {}
 
     # ─────────────────────────────────────────────
     # AUTHENTIFICATION SYSTÈME
@@ -159,18 +159,16 @@ class OdooClient:
         return zte_pdv_id
 
     # ─────────────────────────────────────────────
-    # CRÉATION COMPTE 
+    # CRÉATION COMPTE
     # ─────────────────────────────────────────────
-    # Dans app/intergration/odoo_api.py
-
     def create_base_user(self, name: str, phone: str, password: str) -> dict:
         """
         Étape 1: Crée un utilisateur de base dans Odoo avec son numéro de téléphone.
         """
         self.authenticate()  # S'assurer d'avoir le UID système
-        
+
         # Un utilisateur a besoin d'un email/login unique. On utilise le téléphone comme login.
-        login_username = phone 
+        login_username = phone
 
         # 1. Vérifier si le login existe déjà
         existing = self._call("res.users", "search", [[("login", "=", login_username)]])
@@ -184,7 +182,7 @@ class OdooClient:
             "customer_rank": 1
         }])
 
-        # 3. Créer l'utilisateur système Odoo 
+        # 3. Créer l'utilisateur système Odoo
         # On lui donne le groupe de base 'Portal' ou aucun groupe interne pour l'instant
         portal_group = self._call("ir.model.data", "check_object_reference", ["base", "group_portal"])
         portal_group_id = portal_group[1] if portal_group else None
@@ -200,7 +198,6 @@ class OdooClient:
 
         return {"user_id": user_id, "partner_id": partner_id}
 
-
     def upgrade_to_zte_pdv(self, user_id: int, partner_id: int, store_name: str, wilaya: str, address: str = None) -> bool:
         """
         L'utilisateur choisit le service ZTE depuis la page d'accueil.
@@ -208,7 +205,7 @@ class OdooClient:
         """
         self.authenticate()
 
-        # 1. Optionnel mais recommandé : Mettre à jour le partenaire Odoo 
+        # 1. Optionnel mais recommandé : Mettre à jour le partenaire Odoo
         # (Pour que les champs "related" de ta table Odoo se remplissent correctement)
         self._call("res.partner", "write", [[partner_id], {
             "city": wilaya,
@@ -221,29 +218,23 @@ class OdooClient:
         if existing_pdv:
             raise ValueError("Ce compte est déjà enregistré comme un utilisateur ou candidat PDV ZTE.")
 
-        # 3. CRÉATION DANS LA TABLE 'zte.pdv' (Ce que tu viens de me montrer)
+        # 3. CRÉATION DANS LA TABLE 'zte.pdv'
         # On passe le user_id qui est le seul champ requis de ton modèle !
-        # Note : Le nom, la wilaya, le téléphone se rempliront automatiquement dans Odoo grâce à tes champs 'related'.
         try:
             zte_pdv_id = self._call("zte.pdv", "create", [{
                 "user_id": user_id,
-                # Si tu décides d'ajouter un champ personnalisé "store_name" directement dans ton modèle zte.pdv,
-                # tu pourras le passer ici, sinon le champ 'name' est lié par défaut au nom de l'utilisateur.
+                # Si tu ajoutes un champ personnalisé "store_name" sur zte.pdv,
+                # tu peux le passer ici, sinon le champ 'name' est lié par défaut au nom de l'utilisateur.
             }])
         except Exception as e:
             raise RuntimeError(f"Échec de la création de la fiche PDV dans Odoo : {str(e)}")
 
-        # 4. Assigner le groupe de sécurité pour l'accès aux droits de scan
-        # Ainsi, le décorateur require_zte_pdv de FastAPI le reconnaîtra au prochain login.
-        group_info = self._call("ir.model.data", "check_object_reference", ["gestion_telephone_zte", "group_zte_pdv"])
-        if group_info:
-            group_id = group_info[1]
-            self._call("res.users", "write", [[user_id], {
-                "groups_id": [(4, group_id)]  
-            }])
-        
+        # 4. PAS d'assignation du groupe ici. La fiche zte.pdv existe désormais
+        # avec le statut "pending" (pas de groupe = pas d'accès, voir _build_user_profile).
+        # C'est l'admin qui assigne le groupe gestion_telephone_zte.group_zte_pdv
+        # manuellement dans Odoo pour faire passer le PDV en "approved".
         return True
-    
+
     # ─────────────────────────────────────────────
     # AUTHENTIFICATION USER
     # ─────────────────────────────────────────────
@@ -257,27 +248,27 @@ class OdooClient:
 
         # 1. Appel RPC Authenticate standard
         payload = {
-            "jsonrpc": "2.0", 
+            "jsonrpc": "2.0",
             "method": "call",
             "params": {
-                "service": "common", 
+                "service": "common",
                 "method": "authenticate",
                 "args": [self.db, username, password, {}]
             },
             "id": 3
         }
-        
+
         try:
             response = requests.post(self.jsonrpc_url, json=payload, verify=False, timeout=10)
             res_json = response.json()
             uid = res_json.get("result")
-            
+
             if not uid or uid is False:
                 # On enregistre l'échec pour le rate limiting
                 if hasattr(self, '_record_attempt'):
                     self._record_attempt(username)
                 raise ValueError("Numéro de téléphone ou mot de passe incorrect.")
-            
+
             # Connexion réussie : On nettoie ses tentatives manquées si elles existent
             if username in self._attempts:
                 del self._attempts[username]
@@ -285,16 +276,34 @@ class OdooClient:
         except requests.RequestException as e:
             raise RuntimeError(f"Erreur de connexion réseau avec Odoo : {str(e)}")
 
-        # 2. Lire les informations de l'utilisateur (res.users) et ses groupes
+        return self._build_user_profile(uid)
+
+    # ─────────────────────────────────────────────
+    # PROFIL UTILISATEUR (partagé login + /me)
+    # ─────────────────────────────────────────────
+    def get_user_profile(self, uid: int) -> dict:
+        """
+        Relit le profil + le statut des services depuis Odoo pour un utilisateur
+        déjà authentifié (utilisé par GET /auth/me pour rafraîchir le statut
+        sans redemander le mot de passe, ex: après une activation ZTE, ou
+        pour vérifier si l'admin a approuvé le PDV entre-temps).
+        """
+        return self._build_user_profile(uid)
+
+    def _build_user_profile(self, uid: int) -> dict:
+        """
+        Construit le profil complet (infos + services) pour un uid Odoo donné.
+        Logique extraite de authenticate_global_user pour être réutilisée par /me.
+        """
         user_data = self._call("res.users", "read", [[uid], ["name", "login", "partner_id", "groups_id"]])
         if not user_data:
             raise ValueError("Profil utilisateur introuvable dans Odoo.")
-        
+
         user_info = user_data[0]
         partner_id = user_info["partner_id"][0] if user_info.get("partner_id") else None
         groups_ids = user_info.get("groups_id", [])
 
-        # 3. DÉTECTION DES SERVICES (Modulaire)
+        # DÉTECTION DES SERVICES (Modulaire)
         services = []
 
         # ─── BLOC SERVICE : ZTE ───
@@ -318,7 +327,7 @@ class OdooClient:
             services.append({"code": "ZTE", "status": "not_activated"})
 
         # ─── ZONE d'autres services ───
-     
+
         return {
             "id": uid,
             "name": user_info["name"],
@@ -326,6 +335,7 @@ class OdooClient:
             "partner_id": partner_id,
             "services": services
         }
+
     # ─────────────────────────────────────────────
     # SCAN IMEI
     # ─────────────────────────────────────────────
@@ -410,7 +420,9 @@ class OdooClient:
             "status":                      "scanne_pdv",
         }
         if warranty_filename:
-            write_vals[settings.IMEI_WARRANTY_FILENAME_FIELD] = warranty_filename
+            filename_field = getattr(settings, "IMEI_WARRANTY_FILENAME_FIELD", None)
+            if filename_field:
+                write_vals[filename_field] = warranty_filename
 
         self._call(settings.IMEI_MODEL, "write", [[imei_id], write_vals])
 
@@ -493,6 +505,169 @@ class OdooClient:
             })
 
         return {"imeis": result, "total_bonus": total_bonus, "count": len(result)}
+
+    # ─────────────────────────────────────────────
+    # SOLDE / RECHARGE (crédit gagné - crédit dépensé)
+    # ─────────────────────────────────────────────
+    # bonus_total est déjà tenu à jour côté Odoo par ZtePdv.add_bonus(),
+    # appelé automatiquement depuis product.imei.write() lors de
+    # l'activation. On ne le recalcule donc jamais ici — on le lit tel
+    # quel, et on gère uniquement le côté "dépensé" (credit_redeemed).
+    def get_pdv_balance(self, pdv_user_id: int) -> dict:
+        """
+        Lit le solde du PDV directement sur sa fiche zte.pdv.
+        C'est la source de vérité unique : le backend (pas le téléphone
+        du vendeur) décide du solde restant.
+        """
+        pdv_id  = self._get_or_create_pdv_id(pdv_user_id)
+        records = self._call(
+            "zte.pdv", "read",
+            [[pdv_id]],
+            {"fields": ["bonus_total", "credit_redeemed", "credit_balance"]}
+        )
+        if not records:
+            raise ValueError("Fiche PDV introuvable.")
+
+        rec = records[0]
+        return {
+            "earned_total":   rec.get("bonus_total") or 0.0,
+            "redeemed_total": rec.get("credit_redeemed") or 0.0,
+            "balance":        rec.get("credit_balance") or 0.0,
+        }
+
+    def redeem_credit(self, pdv_user_id: int, operator: str,
+                       phone: str, amount: float) -> dict:
+        """
+        Débite le solde du PDV pour une recharge opérateur :
+        - vérifie le solde actuel (credit_balance)
+        - crée une ligne d'historique zte.pdv.redemption (traçabilité)
+        - incrémente credit_redeemed, ce qui recalcule automatiquement
+          credit_balance côté Odoo (champ compute stocké)
+        """
+        if amount <= 0:
+            raise ValueError("Le montant doit être positif.")
+
+        pdv_id       = self._get_or_create_pdv_id(pdv_user_id)
+        balance_info = self.get_pdv_balance(pdv_user_id)
+
+        if amount > balance_info["balance"]:
+            raise ValueError("Solde insuffisant pour cette recharge.")
+
+        now_str = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+        # 1. Historique (traçabilité, jamais modifié après coup)
+        self._call(
+            "zte.pdv.redemption", "create", [{
+                "pdv_id":   pdv_id,
+                "operator": operator,
+                "phone":    phone,
+                "amount":   amount,
+                "date":     now_str,
+            }]
+        )
+
+        # 2. Débit du solde : on écrit le nouveau total dépensé, Odoo
+        #    recalcule credit_balance tout seul (compute dépendant, store=True)
+        new_redeemed = balance_info["redeemed_total"] + amount
+        self._call(
+            "zte.pdv", "write",
+            [[pdv_id], {"credit_redeemed": new_redeemed}]
+        )
+
+        new_balance = balance_info["earned_total"] - new_redeemed
+        logger.info(
+            f"Recharge : pdv={pdv_id} operateur={operator} telephone={phone} "
+            f"montant={amount} nouveau_solde={new_balance}"
+        )
+        return {"new_balance": new_balance}
+
+    def get_pdv_bonus_history(self, pdv_user_id: int) -> dict:
+        """
+        Historique des bonus crédités à ce PDV (une ligne par IMEI activé).
+        Lu depuis zte.pdv.bonus.line, triée du plus récent au plus ancien.
+        """
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+
+        records = self._call(
+            "zte.pdv.bonus.line", "search_read",
+            [[["pdv_id", "=", pdv_id]]],
+            {
+                "fields": ["date", "imei_id", "product_id", "bonus_amount"],
+                "order": "date desc",
+            }
+        )
+
+        history = []
+        total = 0.0
+        for r in records:
+            imei_field = r.get("imei_id")
+            product_field = r.get("product_id")
+            amount = r.get("bonus_amount") or 0.0
+            total += amount
+            history.append({
+                "date":         str(r.get("date") or ""),
+                "imei":         imei_field[1] if isinstance(imei_field, list) else None,
+                "product_name": product_field[1] if isinstance(product_field, list) else "",
+                "bonus_amount": amount,
+            })
+
+        return {"history": history, "total_bonus": total, "count": len(history)}
+
+    def get_pdv_redemption_history(self, pdv_user_id: int) -> dict:
+        """
+        Historique des recharges (rédemptions) faites par ce PDV.
+        Lu depuis zte.pdv.redemption, triée du plus récent au plus ancien.
+        """
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+
+        records = self._call(
+            "zte.pdv.redemption", "search_read",
+            [[["pdv_id", "=", pdv_id]]],
+            {
+                "fields": ["date", "operator", "phone", "amount"],
+                "order": "date desc",
+            }
+        )
+
+        history = []
+        total = 0.0
+        for r in records:
+            amount = r.get("amount") or 0.0
+            total += amount
+            history.append({
+                "date":     str(r.get("date") or ""),
+                "operator": r.get("operator") or "",
+                "phone":    r.get("phone") or "",
+                "amount":   amount,
+            })
+
+        return {"history": history, "total_redeemed": total, "count": len(history)}
+
+    def get_imei_warranty(self, imei: str, pdv_user_id: int) -> dict:
+        """Récupère la photo de garantie d'un IMEI pour le PDV connecté."""
+        pdv_id = self._get_or_create_pdv_id(pdv_user_id)
+        domain = [
+            "&",
+            [settings.IMEI_PDV_FIELD, "=", pdv_id],
+            "|", [settings.IMEI_FIELD, "=", imei], [settings.IMEI2_FIELD, "=", imei]
+        ]
+        # IMEI_WARRANTY_FILENAME_FIELD is optional — product.imei may only
+        # have a single binary field for the garantie with no separate
+        # filename field in Odoo. Fall back to a default name if unset.
+        filename_field = getattr(settings, "IMEI_WARRANTY_FILENAME_FIELD", None)
+        fields = [settings.IMEI_WARRANTY_FIELD] + ([filename_field] if filename_field else [])
+
+        records = self._call(
+            settings.IMEI_MODEL, "search_read", [domain],
+            {"fields": fields, "limit": 1}
+        )
+        if not records or not records[0].get(settings.IMEI_WARRANTY_FIELD):
+            raise ValueError("Aucune photo de garantie trouvée pour cet IMEI.")
+
+        return {
+            "photo_base64": records[0][settings.IMEI_WARRANTY_FIELD],
+            "filename": (records[0].get(filename_field) if filename_field else None) or "garantie.png"
+        }
 
 
 # Global instance of OdooClient (Singleton pattern)

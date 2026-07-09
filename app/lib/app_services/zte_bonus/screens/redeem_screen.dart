@@ -66,11 +66,13 @@ const _quickAmounts = [100, 200, 300, 500, 1000, 2000];
 class RedeemScreen extends StatefulWidget {
   final double credit;
   final ValueChanged<double> onBalanceUpdated;
+  final VoidCallback onExit;
 
   const RedeemScreen({
     super.key,
     required this.credit,
     required this.onBalanceUpdated,
+    required this.onExit,
   });
 
   @override
@@ -135,13 +137,17 @@ class _RedeemScreenState extends State<RedeemScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 8),
-
               // ── Header ──
-              Text(s.redeemTitle,
-                  style: GoogleFonts.dmSans(
-                      fontSize: 26, fontWeight: FontWeight.w800,
-                      color: t.fg, letterSpacing: -0.5)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(s.redeemTitle,
+                      style: GoogleFonts.dmSans(
+                          fontSize: 22, fontWeight: FontWeight.w800,
+                          color: t.fg, letterSpacing: -0.4)),
+                  _ExitIconButton(color: t.fg, onTap: widget.onExit),
+                ],
+              ),
               const SizedBox(height: 4),
               Text(s.redeemSubtitle,
                   style: TextStyle(fontSize: 13, color: t.sub)),
@@ -188,6 +194,40 @@ class _RedeemScreenState extends State<RedeemScreen> {
 
               const SizedBox(height: 32),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Exit Icon Button ─────────────────────────────────────────────────────────
+/// Small circular "leave the ZTE service" button, sitting on the same line
+/// as the screen's title.
+class _ExitIconButton extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _ExitIconButton({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Quitter le service',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          splashColor: AppColors.cyan.withOpacity(0.12),
+          highlightColor: AppColors.cyan.withOpacity(0.08),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Icon(Icons.logout_rounded, color: color, size: 22),
+            ),
           ),
         ),
       ),

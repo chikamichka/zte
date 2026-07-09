@@ -11,6 +11,7 @@ import 'add_imei_sheet.dart';
 import 'profile_screen.dart';
 import 'redeem_screen.dart';
 import 'bonus_history_screen.dart';
+import '../../../services_screen.dart';
 
 // ─── Root Shell ───────────────────────────────────────────────────────────────
 class HomeScreen extends StatefulWidget {
@@ -74,6 +75,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _addImei(ImeiEntry entry) => setState(() => _imeis.insert(0, entry));
 
+  /// Leaves the ZTE service and returns to the services picker — the user
+  /// stays logged in, this just unwinds the route ServicesScreen pushed to
+  /// get here. Falls back to a fresh push if there's somehow nothing to
+  /// pop back to (e.g. a deep link straight into this screen).
+  void _handleExitService() {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      nav.pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, a, __) => const ServicesScreen(),
+          transitionsBuilder: (_, a, __, child) =>
+              FadeTransition(opacity: a, child: child),
+          transitionDuration: const Duration(milliseconds: 400),
+        ),
+      );
+    }
+  }
+
   List<Widget> get _screens => [
         _HomeTab(
           imeis: _imeis,
@@ -82,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> {
           wilaya: _wilaya,
           onRefresh: _loadImeis,
           onNavigateToTab: (i) => setState(() => _currentIndex = i),
+          onExit: _handleExitService,
         ),
         _ImeisTab(
           imeis: _imeis,
@@ -89,9 +111,14 @@ class _HomeScreenState extends State<HomeScreen> {
           loading: _loading,
           error: _error,
           onRefresh: _loadImeis,
+          onExit: _handleExitService,
         ),
-        RedeemScreen(credit: _credit, onBalanceUpdated: _onBalanceUpdated),
-        const ProfileScreen(),
+        RedeemScreen(
+          credit: _credit,
+          onBalanceUpdated: _onBalanceUpdated,
+          onExit: _handleExitService,
+        ),
+        ProfileScreen(onExit: _handleExitService),
       ];
 
   @override
@@ -163,35 +190,42 @@ class _AppNavBar extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _NavItem(
-                icon: Icons.home_outlined,
-                activeIcon: Icons.home_rounded,
-                label: s.navHome,
-                selected: currentIndex == 0,
-                onTap: () => onTap(0),
+              Expanded(
+                child: _NavItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: s.navHome,
+                  selected: currentIndex == 0,
+                  onTap: () => onTap(0),
+                ),
               ),
-              _NavItem(
-                icon: Icons.phone_android_outlined,
-                activeIcon: Icons.phone_android_rounded,
-                label: s.navImeis,
-                selected: currentIndex == 1,
-                onTap: () => onTap(1),
+              Expanded(
+                child: _NavItem(
+                  icon: Icons.phone_android_outlined,
+                  activeIcon: Icons.phone_android_rounded,
+                  label: s.navImeis,
+                  selected: currentIndex == 1,
+                  onTap: () => onTap(1),
+                ),
               ),
-              _NavItem(
-                icon: Icons.redeem_outlined,
-                activeIcon: Icons.redeem_rounded,
-                label: s.navRedeem,
-                selected: currentIndex == 2,
-                onTap: () => onTap(2),
+              Expanded(
+                child: _NavItem(
+                  icon: Icons.redeem_outlined,
+                  activeIcon: Icons.redeem_rounded,
+                  label: s.navRedeem,
+                  selected: currentIndex == 2,
+                  onTap: () => onTap(2),
+                ),
               ),
-              _NavItem(
-                icon: Icons.person_outline_rounded,
-                activeIcon: Icons.person_rounded,
-                label: s.navProfile,
-                selected: currentIndex == 3,
-                onTap: () => onTap(3),
+              Expanded(
+                child: _NavItem(
+                  icon: Icons.storefront_outlined,
+                  activeIcon: Icons.storefront_rounded,
+                  label: 'Boutique',
+                  selected: currentIndex == 3,
+                  onTap: () => onTap(3),
+                ),
               ),
             ],
           ),
@@ -220,13 +254,15 @@ class _NavItem extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.cyanGlow : Colors.transparent,
           borderRadius: AppRadius.bmd,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               selected ? activeIcon : icon,
@@ -257,6 +293,7 @@ class _HomeTab extends StatefulWidget {
   final String? wilaya;
   final Future<void> Function() onRefresh;
   final ValueChanged<int> onNavigateToTab;
+  final VoidCallback onExit;
   const _HomeTab({
     required this.imeis,
     required this.loading,
@@ -264,6 +301,7 @@ class _HomeTab extends StatefulWidget {
     required this.wilaya,
     required this.onRefresh,
     required this.onNavigateToTab,
+    required this.onExit,
   });
   @override
   State<_HomeTab> createState() => _HomeTabState();
@@ -307,11 +345,11 @@ class _HomeTabState extends State<_HomeTab> {
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _HomeHeader(t: t, s: s),
+                _HomeHeader(t: t, s: s, onExit: widget.onExit),
                 const SizedBox(height: 22),
                 CreditCard(
                   credit: widget.credit,
@@ -380,14 +418,60 @@ class _HomeTabState extends State<_HomeTab> {
 class _HomeHeader extends StatelessWidget {
   final AppTheme t;
   final S s;
-  const _HomeHeader({required this.t, required this.s});
+  final VoidCallback onExit;
+  const _HomeHeader({required this.t, required this.s, required this.onExit});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        Text(
+          'Accueil',
+          style: GoogleFonts.dmSans(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: t.fg,
+            letterSpacing: -0.4,
+          ),
+        ),
+        _ExitIconButton(color: t.fg, onTap: onExit),
       ],
+    );
+  }
+}
+
+// ─── Shared Exit Icon Button ──────────────────────────────────────────────────
+/// Small circular "leave the ZTE service" button, meant to sit on the same
+/// line as a screen's title (Accueil / Mes IMEIs / Utiliser mon crédit /
+/// Profil).
+class _ExitIconButton extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _ExitIconButton({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Quitter le service',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          splashColor: AppColors.cyan.withOpacity(0.12),
+          highlightColor: AppColors.cyan.withOpacity(0.08),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Icon(Icons.logout_rounded, color: color, size: 22),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -529,6 +613,7 @@ class _ImeisTab extends StatefulWidget {
   final bool loading;
   final String? error;
   final Future<void> Function() onRefresh;
+  final VoidCallback onExit;
 
   const _ImeisTab({
     required this.imeis,
@@ -536,6 +621,7 @@ class _ImeisTab extends StatefulWidget {
     required this.loading,
     required this.error,
     required this.onRefresh,
+    required this.onExit,
   });
 
   @override
@@ -594,12 +680,18 @@ class _ImeisTabState extends State<_ImeisTab> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Text(s.myImeis,
-                  style: GoogleFonts.dmSans(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w800,
-                      color: t.fg,
-                      letterSpacing: -0.5)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(s.myImeis,
+                      style: GoogleFonts.dmSans(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: t.fg,
+                          letterSpacing: -0.4)),
+                  _ExitIconButton(color: t.fg, onTap: widget.onExit),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 

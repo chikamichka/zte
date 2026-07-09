@@ -151,6 +151,67 @@ class S {
   // ── Misc UI ───────────────────────────────────────────────────────────────
   String get customAmountHint => isAr ? 'مثال: 750' : 'Ex : 750';
 
+  // ── ZTE Registration ─────────────────────────────────────────────────────
+  String get zteRegisterTitle =>
+      isAr ? 'التسجيل في خدمة ZTE' : 'Inscription au service ZTE';
+  String get zteRegisterSubtitle => isAr
+      ? 'أكمل معلوماتك لتصبح نقطة بيع ZTE معتمدة'
+      : 'Complétez vos informations pour devenir point de vente ZTE';
+  String get storeNameLabel => isAr ? 'اسم المتجر' : 'Nom du magasin';
+  String get storeNameHint =>
+      isAr ? 'مثال: متجر الهواتف الذهبي' : 'Ex: Phone Shop Alger';
+  String get wilayaSelectLabel => isAr ? 'اختر الولاية' : 'Sélectionnez la wilaya';
+  String get addressLabel => isAr ? 'العنوان (اختياري)' : 'Adresse (optionnel)';
+  String get addressHint =>
+      isAr ? 'رقم الشارع، الحي...' : 'Numéro, rue, quartier...';
+  String get submitRegistration => isAr ? 'إرسال الطلب' : 'Envoyer la demande';
+  String get registrationRequired => isAr
+      ? 'يرجى ملء جميع الحقول المطلوبة.'
+      : 'Veuillez remplir tous les champs requis.';
+  String get registrationSuccess => isAr
+      ? '! تم إرسال طلبك بنجاح. في انتظار موافقة الإدارة'
+      : 'Votre demande a été envoyée ! En attente de validation.';
+
+  // ── ZTE Pending Approval ──────────────────────────────────────────────────
+  String get pendingTitle =>
+      isAr ? 'طلبك قيد المراجعة' : 'Demande en cours de validation';
+  String get pendingSubtitle => isAr
+      ? 'سيقوم فريقنا بمراجعة معلوماتك، وستحصل على صلاحية الوصول الكاملة كنقطة بيع ZTE فور الموافقة.'
+      : "Notre équipe examine votre demande. Vous aurez accès dès qu'un administrateur aura validé votre compte comme point de vente ZTE.";
+  String get checkStatus => isAr ? 'تحقق من الحالة' : 'Vérifier le statut';
+  String get stillPending => isAr
+      ? 'لا يزال الطلب قيد الانتظار. حاول مرة أخرى لاحقاً.'
+      : 'Toujours en attente de validation. Réessayez plus tard.';
+
+  // ── Main Nav (ServicesScreen shell) ────────────────────────────────────────
+  String get navServices => isAr ? 'الخدمات' : 'Services';
+  String get navDashboard => isAr ? 'لوحة القيادة' : 'Dashboard';
+  String get navAccount => isAr ? 'الحساب' : 'Compte';
+
+  // ── Services Tab ──────────────────────────────────────────────────────────
+  String get yourServices => isAr ? 'خدماتك' : 'Vos services';
+  String get selectServiceSubtitle => isAr
+      ? 'اختر خدمة للمتابعة.'
+      : 'Sélectionnez un service pour continuer.';
+  String get comingSoon => isAr ? 'قريباً' : 'Bientôt disponible';
+
+  // ── Dashboard Tab ─────────────────────────────────────────────────────────
+  String get dashboardTitle => isAr ? 'لوحة القيادة' : 'Dashboard';
+
+  // ── Account Tab ───────────────────────────────────────────────────────────
+  String get myAccount => isAr ? 'حسابي' : 'Mon compte';
+  String get informationsSection => isAr ? 'معلومات' : 'INFORMATIONS';
+  String get nameLabel => isAr ? 'الاسم' : 'Nom';
+  String get myServicesSection => isAr ? 'خدماتي' : 'MES SERVICES';
+  String get preferencesSection => isAr ? 'التفضيلات' : 'PRÉFÉRENCES';
+  String get languageLabel => isAr ? 'اللغة' : 'Langue';
+  String get logoutButton => isAr ? 'تسجيل الخروج' : 'Déconnexion';
+
+  // ── Service status (account tab rows) ──────────────────────────────────────
+  String get statusNotActivated => isAr ? 'غير مفعّل' : 'Non activé';
+  String get statusPending => isAr ? 'قيد الانتظار' : 'En attente';
+  String get statusActive => isAr ? 'نشط' : 'Actif';
+
   // ── Mock dates (translate French month names to Arabic) ───────────────────
   String formatMockDate(String frDate) {
     if (!isAr) return frDate;

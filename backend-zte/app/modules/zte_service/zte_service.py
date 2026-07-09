@@ -1,112 +1,104 @@
+import logging
 from app.integration.odoo_api import odoo_client
-from fastapi import HTTPException, status,UploadFile
-import base64
-from app.modules.zte_service.zte_schema import IMEIClaimResponse
+from fastapi import HTTPException, status
+from app.modules.zte_service.zte_schema import ZTEOnboardingResponse
+
+logger = logging.getLogger(__name__)
+
+
 class ZteService:
     def __init__(self):
         self.client = odoo_client
 
-    def activate_zte_pdv(self, user_id: int, partner_id: int, wilaya: str, address: str = None):
-        # 1. Éviter les doublons dans ta table Odoo zte.pdv
-        exists = self.client._call("zte.pdv", "search", [[("user_id", "=", user_id)]])
-        if exists:
-            raise HTTPException(status_code=400, detail="Vous avez déjà activé ou demandé ce service.")
+    def activate_zte_pdv(self, user_id: int, partner_id: int, store_name: str,
+                          wilaya: str, address: str = None) -> ZTEOnboardingResponse:
+        try:
+            self.client.upgrade_to_zte_pdv(
+                user_id=user_id,
+                partner_id=partner_id,
+                store_name=store_name,
+                wilaya=wilaya,
+                address=address,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                                 detail=f"Erreur lors de l'activation : {str(e)}")
 
-        # 2. Mettre à jour les coordonnées du partenaire Odoo
-        self.client._call("res.partner", "write", [[partner_id], {"city": wilaya, "street": address or ""}])
-        
-        # 3. Créer la ligne officielle dans zte.pdv (ce que tu m'as partagé)
-        self.client._call("zte.pdv", "create", [{"user_id": user_id}])
-        
-        # 4. Assigner le groupe XML requis pour débloquer les droits
-        group = self.client._call("ir.model.data", "check_object_reference", ["gestion_telephone_zte", "group_zte_pdv"])
-        if group:
-            self.client._call("res.users", "write", [[user_id], {"groups_id": [(4, group[1])]}])
-            
-        return True
+        return ZTEOnboardingResponse(
+            success=True,
+            message="Demande d'activation ZTE envoyée. En attente de validation par l'administrateur."
+        )
 
     def scan_imei(self, imei: str, pdv_user_id: int,
                   warranty_photo_b64: str,
                   warranty_filename: str | None = None) -> dict:
         try:
-            return self.odoo_client.verify_and_claim_imei(
+            return self.client.verify_and_claim_imei(
                 imei=imei,
                 pdv_user_id=pdv_user_id,
                 warranty_photo_b64=warranty_photo_b64,
                 warranty_filename=warranty_filename,
             )
         except ValueError as e:
-            # Expected, user-facing errors: invalid IMEI, already claimed
-            # by this or another PDV, etc.
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(e)
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Erreur serveur lors du scan : {str(e)}"
-            )
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                                 detail=f"Erreur serveur lors du scan : {str(e)}")
 
-    def get_imei_list(self, pdv_user_id: int,
-                      statut: str = None) -> dict:
+    def get_imei_list(self, pdv_user_id: int, statut: str = None) -> dict:
         try:
-            return self.odoo_client.get_pdv_imei_list(pdv_user_id, statut)
+            return self.client.get_pdv_imei_list(pdv_user_id, statut)
         except Exception as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        
-class IMEIService:
-    def __init__(self):
-        self.odoo_client = odoo_client
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-    async def claim_imei_bonus(self, imei: str, pdv_partner_id: int, warranty_photo: UploadFile) -> IMEIClaimResponse:
-        # 1. Lire le fichier et l'encoder en base64
+    # ── Solde / Recharge ─────────────────────────────────────────────────
+
+    def get_balance(self, pdv_user_id: int) -> dict:
         try:
-            file_content = await warranty_photo.read()
-            if not file_content:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="La photo de garantie fournie est vide."
-                )
-            
-            # Encoder en base64 pour Odoo (format chaîne de caractères)
-            b64_photo = base64.b64encode(file_content).decode('utf-8')
+            return self.client.get_pdv_balance(pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
         except Exception as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Impossible de lire le fichier de garantie : {str(e)}"
-            )
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
-        # 2. Appeler Odoo pour valider l'IMEI et enregistrer la réclamation
+    def redeem_credit(self, pdv_user_id: int, operator: str,
+                       phone: str, amount: float) -> dict:
         try:
-            result = self.odoo_client.verify_and_claim_imei(
-                imei=imei,
-                pdv_partner_id=pdv_partner_id,
-                warranty_photo_b64=b64_photo
-            )
-            
-            activated = result["activated"]
-            status_text = result["status"]
-            product_name = result["product_name"]
-            bonus_amount = result["bonus_amount"]
-            
-            if activated:
-                message = f"IMEI validé et activé ! Un bonus de {bonus_amount} DA pour le produit '{product_name}' a été attribué."
-            else:
-                message = f"IMEI validé mais non activé. La demande de bonus est enregistrée en attente d'activation pour '{product_name}'."
-                
-            return IMEIClaimResponse(
-                success=True,
-                message=message,
-                imei=imei,
-                product_name=product_name,
-                bonus_amount=bonus_amount,
-                activated=activated,
-                status=status_text
+            return self.client.redeem_credit(
+                pdv_user_id=pdv_user_id,
+                operator=operator,
+                phone=phone,
+                amount=amount,
             )
         except ValueError as e:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=str(e)
-            )
-     
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                                 detail=f"Erreur serveur lors de la recharge : {str(e)}")
+
+    def get_bonus_history(self, pdv_user_id: int) -> dict:
+        try:
+            return self.client.get_pdv_bonus_history(pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    def get_redemption_history(self, pdv_user_id: int) -> dict:
+        try:
+            return self.client.get_pdv_redemption_history(pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        except Exception as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    def get_warranty(self, imei: str, pdv_user_id: int) -> dict:
+        try:
+            return self.client.get_imei_warranty(imei, pdv_user_id)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        except Exception as e:
+            logger.exception(f"Erreur inattendue lors de get_warranty(imei={imei}, pdv_user_id={pdv_user_id})")
+            raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))

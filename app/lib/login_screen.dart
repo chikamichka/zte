@@ -169,14 +169,14 @@ class _LoginScreenState extends State<LoginScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Username / email
-                          FieldLabel(text: s.usernameLabel),
+                          // Phone number (= login username)
+                          FieldLabel(text: 'Numéro de téléphone'),
                           const SizedBox(height: 8),
                           AppInputField(
                             controller: _userCtrl,
-                            hint: s.usernameHint,
-                            prefixIcon: Icons.person_outline_rounded,
-                            keyboardType: TextInputType.emailAddress,
+                            hint: '+213 6XX XX XX XX',
+                            prefixIcon: Icons.phone_outlined,
+                            keyboardType: TextInputType.phone,
                           ),
                           const SizedBox(height: 18),
 

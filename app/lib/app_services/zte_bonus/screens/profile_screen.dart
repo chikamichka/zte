@@ -3,10 +3,10 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/app_theme.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../services/auth_service.dart';
-import '../../../login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final VoidCallback onExit;
+  const ProfileScreen({super.key, required this.onExit});
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -76,20 +76,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Future<void> _handleLogout() async {
-    await _authService.logout();
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      PageRouteBuilder(
-        pageBuilder: (_, a, __) => const LoginScreen(),
-        transitionsBuilder: (_, a, __, child) =>
-            FadeTransition(opacity: a, child: child),
-        transitionDuration: const Duration(milliseconds: 400),
-      ),
-      (_) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -112,18 +98,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
             physics: const AlwaysScrollableScrollPhysics(
               parent: BouncingScrollPhysics(),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  s.navProfile,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: t.fg,
-                    letterSpacing: -0.4,
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      s.navProfile,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: t.fg,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    _ExitIconButton(color: t.fg, onTap: widget.onExit),
+                  ],
                 ),
                 const SizedBox(height: 18),
 
@@ -217,89 +209,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ),
 
-                const SizedBox(height: 24),
-
-                _SectionEyebrow(label: 'PRÉFÉRENCES', t: t),
-                const SizedBox(height: 10),
-                Container(
-                  decoration: BoxDecoration(
-                    color: t.card,
-                    borderRadius: AppRadius.blg,
-                    border: Border.all(color: t.borderColor, width: 0.8),
-                  ),
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.language_rounded,
-                              size: 16, color: AppColors.cyan),
-                          const SizedBox(width: 8),
-                          Text(
-                            s.language,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: t.fg,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          _LangOption(
-                            label: s.french,
-                            flag: '🇫🇷',
-                            selected: languageNotifier.isFr,
-                            onTap: languageNotifier.setFrench,
-                          ),
-                          const SizedBox(width: 10),
-                          _LangOption(
-                            label: s.arabic,
-                            flag: '🇩🇿',
-                            selected: languageNotifier.isAr,
-                            onTap: languageNotifier.setArabic,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                GestureDetector(
-                  onTap: _handleLogout,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.08),
-                      borderRadius: AppRadius.bmd,
-                      border: Border.all(color: Colors.red.withOpacity(0.15)),
-                    ),
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.logout_rounded,
-                            color: Colors.redAccent, size: 18),
-                        SizedBox(width: 8),
-                        Text(
-                          'Se déconnecter',
-                          style: TextStyle(
-                            color: Colors.redAccent,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
               ],
             ),
           ),
@@ -434,6 +344,40 @@ class _ProfileHero extends StatelessWidget {
   }
 }
 
+// ─── Exit Icon Button ─────────────────────────────────────────────────────────
+/// Small circular "leave the ZTE service" button, sitting on the same line
+/// as the screen's title.
+class _ExitIconButton extends StatelessWidget {
+  final Color color;
+  final VoidCallback onTap;
+  const _ExitIconButton({required this.color, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Quitter le service',
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          splashColor: AppColors.cyan.withOpacity(0.12),
+          highlightColor: AppColors.cyan.withOpacity(0.08),
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(
+              child: Icon(Icons.logout_rounded, color: color, size: 22),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ─── Stat Tile ────────────────────────────────────────────────────────────────
 class _StatTile extends StatelessWidget {
   final IconData icon;
@@ -539,64 +483,6 @@ class _SectionEyebrow extends StatelessWidget {
           fontWeight: FontWeight.w700,
           letterSpacing: 1.1,
           color: t.sub,
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Language Option ─────────────────────────────────────────────────────────
-class _LangOption extends StatelessWidget {
-  final String label, flag;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _LangOption({
-    required this.label,
-    required this.flag,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fill = isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF5F7FA);
-    const color = AppColors.cyan;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? color.withOpacity(0.1) : fill,
-            borderRadius: AppRadius.bsm,
-            border: Border.all(
-              color: selected ? color : Colors.transparent,
-              width: 1.5,
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(flag, style: const TextStyle(fontSize: 18)),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: selected ? color : Colors.grey,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-              if (selected) ...[
-                const SizedBox(width: 6),
-                const Icon(Icons.check_circle_rounded, color: color, size: 14),
-              ],
-            ],
-          ),
         ),
       ),
     );
