@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.imei_api import router as imei_router
-from app.api.pdv_api import router as pdv_router
+from app.modules.core_auth.auth_api import router as auth_router
+from app.modules.zte_service.zte_api import router as zte_router
 from app.core.config import settings
 
 app = FastAPI()
@@ -29,5 +29,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(pdv_router, prefix="/api")
-app.include_router(imei_router, prefix="/api")
+app.include_router(auth_router,prefix="/auth", tags=["Authentification Globale"])
+app.include_router(zte_router,prefix="/services/zte", tags=["Service ZTE - Points de Vente"])
